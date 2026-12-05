@@ -1836,7 +1836,9 @@ async function themeState(page) {
 
 /** 'dark' or 'light', read from --bg-app rather than from what we asked for. */
 function paletteOf(bgApp) {
-  const m = /^#?([0-9a-f]{6})$/i.exec(bgApp.replace(/\s/g, ''));
+  // The engine may serialise a custom property in its short form (#000 for #000000).
+  const hex = bgApp.replace(/\s/g, '').replace(/^#?([0-9a-f])([0-9a-f])([0-9a-f])$/i, '#$1$1$2$2$3$3');
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex);
   if (!m) throw new Error(`--bg-app is not a plain hex colour: ${JSON.stringify(bgApp)}`);
   const n = parseInt(m[1], 16);
   const lum = ((n >> 16) & 255) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114;

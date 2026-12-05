@@ -1,4 +1,13 @@
-# The usermods design system — option B: the muted banner palette
+# The usermods design system (historical: option B, the muted banner palette)
+
+> **Superseded on 2026-12-05.** The interface now follows the Vercel visual system
+> (https://vercel.com/design.md). The live source of truth is `entrypoints/sidepanel/tokens.css`,
+> the living style guide at `styleguide.html`, and the rules asserted in `test/contrast.test.ts`.
+> What changed: Geist and Geist Mono replace the system stack, IBM Plex Mono and the Jersey 10
+> pixel face. The page is monochrome, with an inverted primary. Gradients, glows, hard offset
+> shadows, tracked uppercase labels, the pink accent and coloured side rails are removed. Body
+> text is 14px. Nothing below this note has been updated; treat the colour, type and shadow
+> sections as history.
 
 This is the reference you design from. It describes what the interface is made of, why each piece is
 the way it is, and the rules that decide the cases it does not cover.

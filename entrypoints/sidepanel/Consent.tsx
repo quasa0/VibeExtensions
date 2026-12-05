@@ -34,7 +34,7 @@ export function Consent({ onAccept, onDismiss }: { onAccept: () => void; onDismi
           <li>Any images you attach to a message.</li>
         </ul>
         <span className="muted" style={{ fontSize: 'var(--fs-meta)' }}>
-          If the page holds something private — a mailbox, a bank page, a medical record — that content goes to the
+          If the page holds something private (a mailbox, a bank page, a medical record), that content goes to the
           model along with everything else. Close the panel on pages you would rather not share.
         </span>
       </div>

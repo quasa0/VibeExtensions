@@ -63,11 +63,11 @@ const ROLE_SWATCHES: Array<[string, string]> = [
   ['--primary', 'primary text/border'],
   ['--primary-fill', 'primary fill'],
   ['--live', 'live / ok'],
-  ['--accent', 'accent, hero edge'],
+  ['--accent', 'neutral emphasis'],
   ['--info', 'info + focus ring'],
   ['--warn', 'warning'],
   ['--error', 'error'],
-  ['--border-strong', 'panel outline'],
+  ['--border-strong', 'control and selected edge'],
   ['--border-hair', 'divider inside a panel'],
 ];
 
@@ -93,8 +93,8 @@ function Guide() {
       </header>
 
       <Section
-        title="Palette — roles"
-        note="Components name a ROLE, never a hue. Re-tinting the brand is a change to tokens.css alone. Each swatch reads its own value out of the live CSS."
+        title="Palette: roles"
+        note="Components name a role, never a hue. The page is monochrome; colour appears only in live, info, warn and error, and always with a word or a shape. Each swatch reads its own value out of the live CSS."
       >
         <div className="sg-swatches">
           {ROLE_SWATCHES.map(([t, u]) => (
@@ -105,39 +105,30 @@ function Guide() {
 
       <Section
         title="Typography"
-        note="Two faces do the work and a third signs the name. Every label, tab, button and heading is the system UI face at 600 — that weight is the interface's whole boldness budget. The pixel display face has exactly two jobs, the wordmark and the big stat numbers, and the glyph-pair row below is the test it had to pass: it replaced Pixelify Sans, whose C was a closed O, so CHAT read as OHAT."
+        note="Geist for everything people read, Geist Mono for identifiers, code and anything copyable. Emphasis is weight in two steps: medium for labels and controls, semibold for headings. Nothing is set in capitals or tracked out."
       >
-        <Row title="Display — Jersey 10. The wordmark and the stat numbers, and nothing else.">
+        <Row title="Headings and labels">
           <div className="sg-demo col">
-            <div style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--fs-title)' }}>
-              usermods
-            </div>
-            <div className="label">Section label · 12px</div>
-            <div style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--fs-stat)' }}>
-              3/3 · stat number
+            <div style={{ fontSize: 'var(--fs-title)', fontWeight: 'var(--fw-heading)' }}>usermods</div>
+            <div className="label">Section label, 13px medium</div>
+            <div style={{ fontSize: 'var(--fs-stat)', fontWeight: 'var(--fw-heading)', fontVariantNumeric: 'tabular-nums' }}>
+              3/3
             </div>
           </div>
         </Row>
-        <Row title="Display — the glyph pairs that decide the face. Every one must be told apart at a glance, at the smallest size the system uses.">
+        <Row title="The glyph pairs that must stay apart at every size, in Geist and Geist Mono.">
           <div className="sg-demo col">
             {(['--fs-label', '--fs-btn', '--fs-ui', '--fs-stat', '--fs-title'] as const).map((t) => (
-              <div
-                key={t}
-                style={{
-                  fontFamily: 'var(--font-display)',
-                  fontSize: `var(${t})`,
-                  letterSpacing: 'var(--lbl-tracking)',
-                }}
-              >
-                CO GC 0O 8B 1Il 5S EF UV aoe · CHAT ARCHIVE ONCE
+              <div key={t} style={{ fontSize: `var(${t})` }}>
+                CO GC 0O 8B 1Il 5S EF UV aoe · Chat Archive Once
               </div>
             ))}
           </div>
         </Row>
-        <Row title="UI text — all prose, every long-form reading surface. Body 13px / 1.6.">
+        <Row title="Body text: all prose, every long-form reading surface. 14px / 1.6.">
           <p style={{ margin: 0, maxWidth: '64ch', lineHeight: 1.6 }}>{PROSE}</p>
         </Row>
-        <Row title="Mono — identifiers, code, anything copyable. 12px minimum.">
+        <Row title="Mono: identifiers, code, anything copyable. 12px minimum.">
           <div className="sg-demo col">
             <span className="chip">*://*.wikipedia.org/wiki/*</span>
             <pre style={{ margin: 0 }}>{`const toc = document.querySelector('#vector-toc');\nif (toc) toc.style.display = 'none';`}</pre>
@@ -147,7 +138,7 @@ function Guide() {
 
       <Section
         title="Buttons"
-        note="Boldness is a hierarchy, not a volume setting. One primary per screen carries the fill and the system's one offset shadow; everything beside it is a quiet outline."
+        note="One primary per screen carries the inverted fill: light on black, black on white. Everything beside it is a quiet outline."
       >
         <Row title="States">
           <div className="sg-demo">
@@ -166,7 +157,7 @@ function Guide() {
         <Row title="Do / don't">
           <div className="sg-pair">
             <div className="sg-do">
-              <p className="sg-note">One primary, the rest outlined. The eye finds the action.</p>
+              <p className="sg-note">Do. One primary, the rest outlined. The eye finds the action.</p>
               <div className="sg-demo">
                 <button className="btn primary">Install</button>
                 <button className="btn">Cancel</button>
@@ -174,8 +165,7 @@ function Guide() {
             </div>
             <div className="sg-dont">
               <p className="sg-note">
-                Not every button filled. Nine equal blocks is a wall, not a hierarchy — this is the
-                mistake the first pass of Settings actually made.
+                Don't. Not every button filled. Nine equal blocks is a wall, not a hierarchy.
               </p>
               <div className="sg-demo">
                 <button className="btn primary">Install</button>
@@ -188,12 +178,12 @@ function Guide() {
 
       <Section
         title="Status dots and the activity line"
-        note="Only alive things glow or pulse, and alive is always lime. Warn and error carry a coloured left rail as well as a colour, because yellow and lime converge under the common colour-vision deficiencies — and every error carries a word."
+        note="Nothing glows or pulses. State is a dot plus a word: every warning and error says what happened, because colour alone fails under common colour-vision deficiencies."
       >
         <Row title="Dots">
           <div className="sg-demo">
             <span>
-              <span className="dot" /> ok (glows)
+              <span className="dot" /> ok
             </span>
             <span>
               <span className="dot running" /> running
@@ -225,12 +215,12 @@ function Guide() {
             </div>
             <div className="activity warn">
               <span className="dot" />
-              <span className="activity-label">still waiting on the model — 45s</span>
+              <span className="activity-label">still waiting on the model, 45s</span>
               <button className="activity-action">retry</button>
             </div>
             <div className="activity error">
               <span className="dot" />
-              <span className="activity-label">connection lost — the request failed</span>
+              <span className="activity-label">connection lost, the request failed</span>
               <button className="activity-action">retry</button>
             </div>
           </div>
@@ -239,7 +229,7 @@ function Guide() {
 
       <Section
         title="Cards"
-        note="A solid surface and a 1px outline, separated from the page by a luminance step rather than by a lift. Only the hero card takes an offset — a 2px hard edge in the accent, one of the two places pink appears at all."
+        note="A solid surface and a 1px hairline. No lift, no shadow. The hero card takes a stronger edge and nothing else."
       >
         <Row title="Card, hero card, disabled card">
           <div className="sg-demo col">
@@ -257,20 +247,20 @@ function Guide() {
             </div>
             <div className="card">
               <h4>An ordinary card</h4>
-              <div className="desc">The same block, without the hero's accent edge.</div>
+              <div className="desc">The same block, without the hero's stronger edge.</div>
             </div>
             <div className="card disabled">
               <h4>A card that is switched off</h4>
               <div className="desc">
-                It recedes by surface and edge, never by opacity — a fade on a saturated palette
-                reads as broken rather than as off.
+                It recedes by surface and edge, never by opacity: a fade reads as broken rather than
+                as off.
               </div>
             </div>
           </div>
         </Row>
       </Section>
 
-      <Section title="Chips" note="Identifiers, squared off. The accent marks a thing the user pointed at.">
+      <Section title="Chips" note="Identifiers, in Geist Mono on a hairline. An element the user pointed at takes a stronger edge.">
         <div className="sg-demo">
           <span className="chip">v1.0.0</span>
           <span className="chip ref">div.infobox</span>
@@ -280,7 +270,7 @@ function Guide() {
 
       <Section
         title="Forms and toggles"
-        note="Field labels are the UI face at 600, uppercase and tracked; the help text under them is prose, so it is the same face at a regular weight. The toggle's border carries its boundary — full lime on white is 1.23:1, so the fill alone could not — and the knob's travel is a second signal that does not use colour."
+        note="Field labels are Geist medium in sentence case; the help text under them is prose at a regular weight. The toggle's border carries its boundary and the knob's travel is a second signal that does not use colour."
       >
         <div className="sg-panelframe" style={{ padding: 16, background: 'var(--surface-1)' }}>
           <label className="field">
@@ -310,19 +300,19 @@ function Guide() {
         */}
         <div className="install-col">
           <div className="notice">
-            usermods needs the userScripts API. Turn on Developer mode in chrome://extensions.
+            usermods needs the userScripts API. Turn on Allow User Scripts in the extension's details.
           </div>
-          <div className="error">Error — the script could not be fetched.</div>
+          <div className="error">Error: the script could not be fetched.</div>
           <div className="ok">Saved and enabled.</div>
         </div>
         <div className="sg-demo col" style={{ marginTop: 10 }}>
-          <div className="label untested">not tested on this page · the tab was closed</div>
+          <div className="label untested">not tested on this page, the tab was closed</div>
         </div>
       </Section>
 
       <Section
         title="Transcript"
-        note="The longest-form reading surface in the product: flat panel, no texture, body at 13px/1.6. This is where legibility outranks everything."
+        note="The longest-form reading surface in the product: flat panel, no texture, body at 14px/1.6. This is where legibility outranks everything."
       >
         <div className="sg-panelframe" style={{ background: 'var(--surface-1)', padding: 16 }}>
           <div className="messages" style={{ padding: 0 }}>
@@ -338,7 +328,7 @@ function Guide() {
             <details className="tool error">
               <summary>
                 <span className="dot error" />
-                <span>find_elements — failed</span>
+                <span>find_elements, failed</span>
               </summary>
               <pre>No element matches ".does-not-exist".</pre>
             </details>
@@ -385,7 +375,7 @@ function Guide() {
         </div>
       </Section>
 
-      <Section title="Tabs" note="The active tab is a solid primary block with a white label. It is the most definite thing in the bar, because which screen you are on is the bar's only real question — but it is the brand's blue, not lime, because lime here means alive and a tab is not.">
+      <Section title="Tabs" note="The active tab is a raised surface with full-strength text. Which screen you are on is the bar's only real question, and it is answered without colour.">
         <div className="sg-panelframe">
           <div className="tabs">
             <button className="active">Chat</button>

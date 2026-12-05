@@ -167,7 +167,6 @@ export function Dashboard() {
       <div className="dash-inner">
         <header className="dash-head">
           <h1>
-            <img className="brand-mark" src="/icon/128.png" alt="" width={32} height={32} />
             usermods
           </h1>
           <span className="sub">every chat and every mod, in one place</span>
@@ -249,7 +248,7 @@ function StyleGuideLink() {
   if (!import.meta.env.DEV && !asked) return null;
   return (
     <footer className="dash-footer">
-      <a href="/styleguide.html">Design system — the living style guide</a>
+      <a href="/styleguide.html">Design system: the living style guide</a>
     </footer>
   );
 }

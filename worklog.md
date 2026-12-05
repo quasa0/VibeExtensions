@@ -1,0 +1,26 @@
+# Worklog
+
+## 2026-12-05 Vercel visual system, Grok 426 fix (branch quasa0/vercel-design)
+
+Changed
+- Grok subscription sign-in: the proxy returned HTTP 426 ("Your Grok CLI version (0.2.101) is outdated, update to 1.0.13 or later"). Bumped `XAI_CLIENT_VERSION` in `lib/oauth.ts` to `1.0.13` and the two pins in `test/modellist.test.ts`. The label impersonates the Grok CLI. xAI can raise the floor again at any time.
+- Applied the Vercel visual system (https://vercel.com/design.md) to the whole interface. Token names are unchanged, so components still read roles. `tokens.css` is regenerated: pure-black page, near-black panels, inverted primary (light on black, black on white), hairline borders, 3:1 control edges, blue only for focus, links and info, green/amber/red only for state.
+- Fonts: Geist and Geist Mono from `@fontsource/geist` and `@fontsource/geist-mono` (new dependencies, bundled, no remote fetch). IBM Plex Mono, Jersey 10 and Pixelify are no longer imported. Body is 14px, and text below 12px was raised to 12px.
+- Removed: all gradients except the select caret, glows, hard offset shadows, button press travel, the activity pulse, uppercase and letter-spacing on labels (kept only for the pairing code), coloured side rails (replaced by outlines, weight or nothing), the pink accent (now a neutral tone), the `▚▚▚` empty-state ornament, the three pixel brand-mark images in page headers, and the boxed dashboard header, stat tiles and status row. Badges are plain text. Top-bar utility buttons are ghost buttons.
+- Visible copy: em dashes in UI strings replaced. Model-facing prompts and tool descriptions still contain em dashes on purpose (changing them is a behaviour change).
+- `test/contrast.test.ts`: glow, shadow and brand-colour tests replaced with rules that fail on a glow or shadow token, a gradient, uppercase, tracking, a coloured rail, a pixel face, a remote font, a hued neutral, or a font weight outside 500 and 600. All WCAG pairings still pass, including 7:1 for body text.
+- `scripts/screenshots.mjs`: the theme flow accepted only 6-digit hex and failed when Chromium serialised `#000000` as `#000`.
+- Docs: `AGENTS.md` direction replaced. `docs/branding.md` and `docs/design.md` carry a superseded note and were not rewritten. `docs/screenshots/*` regenerated, except the hand-captured `hero-github.png`.
+
+Decisions
+- No Vercel logo, wordmark or authorship shell in the extension. This is a personal fork, and the system is applied as a design language only.
+- The extension icon, `docs/banner.png` and store artwork are unchanged. They are a separate brand decision.
+- Control borders stay at 3:1 against their surface (inputs and buttons need it). Panel and hairline borders are deliberately quiet and are not held to 3:1.
+
+Verification
+- `npx tsc --noEmit` clean. `npm test`: 1315 pass. `npm run smoke`: every flow passes, including tabbar widths and theme. `npm run screenshots` regenerated.
+- Not verified: the Safari popup layout (`popup/mobile.css`) under the new type sizes, and live Grok sign-in with 1.0.13.
+
+Runtime assumptions and blockers
+- Playwright Chromium was installed into `~/Library/Caches/ms-playwright` for the smoke harness.
+- Remaining Vercel-style work if wanted: the Mods screen still stacks outlined cards, and the icon is still the pixel mark.

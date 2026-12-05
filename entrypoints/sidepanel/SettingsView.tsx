@@ -115,7 +115,7 @@ export function SettingsView({ onReviewNotice }: { onReviewNotice?: () => void }
           Name chats automatically
         </span>
         <span>
-          After the first reply, usermods asks the model that chat is using for a short name — one
+          After the first reply, usermods asks the model that chat is using for a short name, with one
           extra, small request per chat. Off, a chat keeps the first thing you typed as its name.
           Renaming a chat yourself always sticks either way.
         </span>
@@ -200,7 +200,7 @@ export function SettingsView({ onReviewNotice }: { onReviewNotice?: () => void }
           On this tab only is the default: the panel stays on the tab you opened it from and is
           hidden on the others, coming back when you return. On every tab is Chrome's window-wide
           panel, which follows you until you close it. Either way, closing is the ✕ in the panel's
-          own header — the toolbar icon opens it and cannot close it again.
+          own header. The toolbar icon opens it and cannot close it again.
         </span>
       </label>
 

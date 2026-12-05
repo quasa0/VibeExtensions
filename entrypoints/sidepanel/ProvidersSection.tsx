@@ -85,7 +85,7 @@ export function ProvidersSection({ view, onSaving }: { view: ConnectionsView; on
       <div className="label">Providers</div>
       <p className="providers-intro">
         Connect as many as you like. The model is chosen in the chat itself, {modelWhere}, from every provider
-        that is connected — and can be changed at any point in a conversation.
+        that is connected, and can be changed at any point in a conversation.
       </p>
 
       {unavailable.length > 0 && (
@@ -342,7 +342,7 @@ function ConnectionCard({
                   save({ images: next });
                 }}
               >
-                <option value="auto">Auto — send, and stop if the model refuses</option>
+                <option value="auto">Auto: send, and stop if the model refuses</option>
                 <option value="send">Always send</option>
                 <option value="never">Never send</option>
               </select>
@@ -375,10 +375,10 @@ function ConnectionCard({
                     save({ reasoningField: next });
                   }}
                 >
-                  <option value="auto">Auto — guess from the model name</option>
+                  <option value="auto">Auto: guess from the model name</option>
                   <option value="reasoning_effort">reasoning_effort</option>
                   <option value="enable_thinking">chat_template_kwargs: enable_thinking</option>
-                  <option value="none">None — this model has no reasoning setting</option>
+                  <option value="none">None: this model has no reasoning setting</option>
                 </select>
                 <span>
                   How the Thinking level in the composer is sent to this endpoint. Auto uses reasoning_effort for OpenAI’s
@@ -646,7 +646,7 @@ function SubscriptionLogin({ kind }: { kind: OAuthKind }) {
               Open {vendor} page
             </button>
             <button className="btn" data-testid="copy-code" onClick={() => void copy(login.userCode)}>
-              {copied === 'copied' ? 'Copied' : copied === 'selected' ? 'Selected — hold to copy' : 'Copy code'}
+              {copied === 'copied' ? 'Copied' : copied === 'selected' ? 'Selected, hold to copy' : 'Copy code'}
             </button>
             <button className="btn" data-testid="cancel-signin" onClick={() => void cancel()}>Cancel</button>
           </div>
@@ -660,7 +660,7 @@ function SubscriptionLogin({ kind }: { kind: OAuthKind }) {
             storage and this card comes back to this state.
           */}
           <div className="muted" style={{ fontSize: 'var(--fs-meta)' }}>
-            Opening the page closes this panel. The code stays valid — reopen usermods and this card
+            Opening the page closes this panel. The code stays valid. Reopen usermods and this card
             comes back with it, and finishes as soon as you approve.
           </div>
         </>

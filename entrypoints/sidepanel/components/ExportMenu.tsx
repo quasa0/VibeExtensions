@@ -236,7 +236,7 @@ export function SharePrompt({ pending, onConfirm, onCancel }: { pending: Pending
           {needsLicense && (
             <label className="toggle" data-testid="share-add-license">
               <input type="checkbox" checked={addLicense} onChange={(e) => setAddLicense(e.target.checked)} /> Add <span className="mono">// @license {SUGGESTED_LICENSE}</span>
-              <span className="muted"> — lets anyone reuse it. Greasy Fork asks for a licence; pick another in the source if you prefer.</span>
+              <span className="muted"> Lets anyone reuse it. Greasy Fork asks for a licence; pick another in the source if you prefer.</span>
             </label>
           )}
           {needsNamespace && (

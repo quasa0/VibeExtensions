@@ -22,8 +22,6 @@
   flex: none;
   background: var(--surface-1);
   border-top: var(--border-width) solid var(--border-hair);
-  /* The rail is what makes this read as one object rather than as another strip of chrome. */
-  box-shadow: inset 2px 0 0 var(--primary-fill);
   font: 400 var(--fs-meta) / 1.4 var(--font-ui);
   color: var(--text-2);
   /*
@@ -91,8 +89,6 @@
 .artifact-kind {
   font-size: var(--fs-label);
   font-weight: var(--fw-label);
-  text-transform: uppercase;
-  letter-spacing: var(--lbl-tracking);
   color: var(--primary-text);
   flex: none;
 }
@@ -186,8 +182,6 @@
 .artifact-editing-label {
   font-size: var(--fs-label);
   font-weight: var(--fw-label);
-  text-transform: uppercase;
-  letter-spacing: var(--lbl-tracking);
   color: var(--primary-text);
   flex: none;
 }
@@ -232,7 +226,6 @@
   padding: var(--sp-2) var(--sp-4) var(--sp-3);
   background: var(--surface-2);
   border-top: var(--border-width) solid var(--border-hair);
-  box-shadow: inset 2px 0 0 var(--primary-fill);
   font: 400 var(--fs-meta) / 1.4 var(--font-ui);
   color: var(--text-2);
 }
@@ -348,8 +341,6 @@
 
 .artifact-difftoggle {
   font: var(--fw-label) var(--fs-label) / 1.5 var(--font-ui);
-  letter-spacing: var(--lbl-tracking);
-  text-transform: uppercase;
   padding: 2px 7px;
   background: none;
   color: var(--text-3);

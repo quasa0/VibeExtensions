@@ -339,7 +339,7 @@ function ModRow({
             </span>
           ))}
           {targets.length > 4 && <span className="muted" style={{ fontSize: 11 }}>+{targets.length - 4} more</span>}
-          {!targets.length && <span className="muted" style={{ fontSize: 11 }}>no match patterns — this mod never runs</span>}
+          {!targets.length && <span className="muted" style={{ fontSize: 11 }}>no match patterns, so this mod never runs</span>}
         </div>
       </div>
       <div className="actions">

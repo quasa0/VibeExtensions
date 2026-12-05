@@ -30,30 +30,16 @@
   overflow: hidden;
 }
 
-/* Alive: the lime dot pulses. */
-.activity .dot {
-  animation: activity-pulse 1s ease-in-out infinite;
-}
-
 /*
- * The two states that are not alive. Each carries its own colour AND its own left rail, so the
- * three states are distinguishable without relying on hue — which matters because yellow and lime
- * converge under the common colour-vision deficiencies.
+ * The two states that are not alive. Colour never carries them alone: every warning and error line
+ * says a word ("failed", "interrupted") beside its dot.
  */
 .activity.warn {
   color: var(--warn-text);
-  box-shadow: inset 3px 0 0 var(--warn);
 }
 
 .activity.error {
   color: var(--error-text);
-  box-shadow: inset 3px 0 0 var(--error);
-}
-
-.activity.warn .dot,
-.activity.error .dot {
-  animation: none;
-  box-shadow: none;
 }
 
 .activity.warn .dot {
@@ -95,8 +81,6 @@
   font-size: var(--fs-label);
   font-weight: var(--fw-label);
   line-height: 1;
-  text-transform: uppercase;
-  letter-spacing: var(--lbl-tracking);
   background: none;
   border: 0;
   padding: 2px 0;
@@ -133,8 +117,6 @@
   cursor: pointer;
   font-size: var(--fs-label);
   font-weight: var(--fw-label);
-  text-transform: uppercase;
-  letter-spacing: var(--lbl-tracking);
   color: var(--info-text);
 }
 
@@ -149,26 +131,9 @@
   overflow: auto;
   padding: var(--sp-2) var(--sp-3);
   background: var(--surface-2);
-  box-shadow: inset 3px 0 0 var(--info);
-  border-radius: 0;
+  border-radius: var(--r-field);
   font-family: var(--font-mono);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   color: var(--text-2);
-}
-
-@keyframes activity-pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.35;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .activity .dot {
-    animation: none;
-  }
 }

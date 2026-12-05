@@ -27,7 +27,7 @@ const CHATGPT_AUTH = {
 const XAI_AUTH = {
   authorization: 'Bearer xai-access',
   'x-grok-client-identifier': 'usermods',
-  'x-grok-client-version': '0.2.101',
+  'x-grok-client-version': '1.0.13',
   'x-grok-client-mode': 'interactive',
   'x-xai-token-auth': 'xai-grok-cli',
   'x-authenticateresponse': 'authenticate-response',
@@ -78,7 +78,7 @@ test('xai: the proxy listing keeps the client headers and drops the model overri
   const { url, headers } = modelsRequest({ kind: 'xai', baseUrl: '', apiKey: '' }, XAI_AUTH);
   assert.equal(url, 'https://cli-chat-proxy.grok.com/v1/models');
   assert.equal(headers.authorization, 'Bearer xai-access');
-  assert.equal(headers['x-grok-client-version'], '0.2.101');
+  assert.equal(headers['x-grok-client-version'], '1.0.13');
   assert.equal(headers['x-xai-token-auth'], 'xai-grok-cli');
   assert.ok(!('x-grok-model-override' in headers), 'an empty override is not the same as none');
 });

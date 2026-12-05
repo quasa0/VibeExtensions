@@ -1,18 +1,11 @@
 /*
- * usermods — option B, the muted banner palette.
+ * usermods, in the Vercel visual system (https://vercel.com/design.md).
  *
- * The page is a deep navy on the banner blue's own hue. Everything you read sits on a slightly
- * lighter navy panel, separated from the page by a real luminance step and confirmed by a 1px
- * line — no bright outline, no shadow under every card. Depth is spent in two places only: the
- * primary button and the hero proposal card, each of which takes a 2px hard offset.
- *
- * Labels, tabs, buttons and headings are the system text face at --fw-label (600). The pixel
- * display face sets the `usermods` wordmark and nothing else in this file.
- *
- * The rule carried over unchanged: ONLY ALIVE THINGS GLOW OR PULSE, and alive is always lime.
- * Lime appears nowhere else — not as a tab block, not as a rule under the bar.
- *
- * Identifiers (tool names, selectors, match patterns, model ids, @tokens, versions) are mono.
+ * Monochrome. One continuous canvas: hierarchy comes from Geist weight, spacing and alignment
+ * before any surface, and a border or panel has to earn its place by carrying selection, state or
+ * a real grouping. No gradients, glows, shadows, pixel type, tracked uppercase labels or colour
+ * that does not carry state. Identifiers (tool names, selectors, match patterns, model ids,
+ * @tokens, versions) are Geist Mono.
  */
 
 @import './tokens.css';
@@ -23,10 +16,11 @@
 @import './markdown.css';
 
 /* Bundled locally: an extension must never fetch a font from a remote origin. */
-@import '@fontsource/ibm-plex-mono/latin-400.css';
-@import '@fontsource/ibm-plex-mono/latin-500.css';
-@import '@fontsource/ibm-plex-mono/latin-600.css';
-@import '@fontsource/jersey-10/latin-400.css';
+@import '@fontsource/geist/latin-400.css';
+@import '@fontsource/geist/latin-500.css';
+@import '@fontsource/geist/latin-600.css';
+@import '@fontsource/geist-mono/latin-400.css';
+@import '@fontsource/geist-mono/latin-500.css';
 
 * {
   box-sizing: border-box;
@@ -72,17 +66,8 @@ pre,
 }
 
 /*
- * Emphasis, in the text face.
- *
- * This is where option B differs most visibly from option A. There, this rule put the pixel
- * display face on every tab, button, section label, card title and heading. Here those are all set
- * in the system stack at --fw-label (600), because a semibold label at 12px is read instantly and
- * a pixel label at 12px is decoded. The boldness is still there — it is carried by weight, case
- * and tracking rather than by the shape of the glyphs.
- *
- * The display face keeps two jobs, and only two: the `usermods` wordmark (below) and the large
- * stat numbers on the dashboard. test/contrast.test.ts counts the declarations and fails if a
- * third appears, because "just this one label" is exactly how the rule would rot.
+ * Emphasis is weight, never case or tracking: labels, tabs and buttons are Geist at --fw-label
+ * (500), headings at --fw-heading (600). Nothing is set in capitals.
  */
 .display,
 .label,
@@ -100,9 +85,9 @@ button.pill,
 }
 
 /*
- * Focus: a 2px cyan ring, offset, so it is obvious on the navy page, on a navy panel and on a
- * white card alike. Cyan is reserved for focus and info precisely so that a focused control can
- * never be mistaken for a state.
+ * Focus: a 2px blue ring, offset, visible on the black page, a near-black panel and a white card
+ * alike. Blue is reserved for focus, links and info, so a focused control is never mistaken for a
+ * state.
  */
 :focus-visible {
   outline: 2px solid var(--focus-ring);
@@ -172,17 +157,10 @@ button.pill,
   font-size: var(--fs-label);
   line-height: 1;
   /*
-   * Tighter than --lbl-tracking, and less padding than option A's 11px, because this bar has a
-   * width budget that a capture test enforces: at 360px the host label must still show 10
-   * characters of "en.wikipedia.org".
-   *
-   * Uppercase semibold system type is WIDER than the pixel face it replaced at the same nominal
-   * size, so switching the face spent width the bar did not have and the tabbar flow caught it —
-   * the host came back one character short. The tracking and padding here are what pay it back.
-   * Do not raise either without re-running `npm run smoke:tabbar`.
+   * The bar has a width budget that a capture test enforces: at 360px the host label must still
+   * show 10 characters of "en.wikipedia.org". Do not raise the padding or the label size without
+   * re-running `npm run smoke:tabbar`.
    */
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
   padding: 0 9px;
   cursor: pointer;
   transition: color 120ms ease, background 120ms ease;
@@ -193,15 +171,14 @@ button.pill,
 }
 
 /*
- * The active tab is a solid PRIMARY block with a white label (6.80:1) — still the most definite
- * thing in the bar, because "which screen am I on" is the bar's only real question, but in the
- * brand's blue rather than in lime. Lime is reserved for things that are alive; a tab is not.
- * No shadow: the fill alone is the state.
+ * The active tab answers "which screen am I on" with a raised surface, a hairline and full-strength
+ * text. No fill colour: selection is not state, and the bar stays monochrome.
  */
 .tabs button.active,
 .tabs button.active:hover {
-  color: var(--primary-on-fill);
-  background: var(--primary-fill);
+  color: var(--text-1);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--border-card);
 }
 
 
@@ -218,7 +195,7 @@ button.pill,
   width: 26px;
   height: 26px;
   padding: 0;
-  border: var(--border-width) solid var(--border-control);
+  border: var(--border-width) solid transparent;
   border-radius: var(--r-field);
   background: none;
   color: var(--text-2);
@@ -229,8 +206,8 @@ button.pill,
 }
 
 .theme-toggle:hover {
-  color: var(--primary-text);
-  border-color: var(--primary);
+  color: var(--text-1);
+  border-color: var(--border-card);
   background: var(--surface-2);
 }
 
@@ -420,7 +397,6 @@ button.pill,
   color: var(--text-2);
   /* Same properties as the family it joins, so hover arrives at the same speed in both bars. */
   transition: color 120ms ease, background 120ms ease, border-color 120ms ease;
-  box-shadow: none;
 }
 
 .chatbar .btn.action:hover:not(:disabled) {
@@ -525,14 +501,13 @@ button.pill,
   word-break: break-word;
 }
 
-/* What you said: an outlined block with the hard shadow, pushed to the right. */
+/* What you said: a raised block with a hairline, pushed to the right. */
 .msg.user {
   align-self: flex-end;
   max-width: 90%;
   background: var(--surface-2);
-  border: var(--border-width) solid var(--primary);
+  border: var(--border-width) solid var(--border-card);
   border-radius: var(--r-field);
-  box-shadow: var(--shadow-press);
   padding: 8px 11px;
   font-size: var(--fs-body);
 }
@@ -541,7 +516,6 @@ button.pill,
 .msg.user.queued {
   background: none;
   border-style: dashed;
-  box-shadow: none;
   color: var(--text-2);
 }
 
@@ -557,16 +531,12 @@ button.pill,
   line-height: 1.6;
 }
 
-/* A tool row: a 2px rail, a status dot and the tool's name in mono. */
+/* A tool row: a hairline, a status dot and the tool's name in mono. */
 .tool {
   font-size: var(--fs-meta);
   color: var(--text-2);
   border-left: var(--border-width) solid var(--border-hair);
   padding: 2px 0 2px var(--sp-3);
-}
-
-.tool.error {
-  border-left-color: var(--error);
 }
 
 /*
@@ -616,23 +586,19 @@ button.pill,
   display: inline-block;
   align-self: center;
   background: var(--dot-ok);
-  box-shadow: var(--glow-dot);
 }
 
 .dot.running {
   background: var(--dot-warn);
-  box-shadow: none;
 }
 
 .dot.error {
   background: var(--dot-error);
-  box-shadow: none;
 }
 
 /* Not running: nothing to glow about. */
 .dot.off {
   background: var(--text-3);
-  box-shadow: none;
 }
 
 .toggle {
@@ -642,8 +608,6 @@ button.pill,
   font-family: var(--font-ui);
   font-size: var(--fs-label);
   font-weight: var(--fw-label);
-  text-transform: uppercase;
-  letter-spacing: var(--lbl-tracking);
   color: var(--text-2);
   cursor: pointer;
 }
@@ -768,22 +732,14 @@ button.pill,
   font-size: var(--fs-btn);
   font-weight: var(--fw-label);
   line-height: 1;
-  letter-spacing: var(--lbl-tracking);
-  text-transform: uppercase;
   cursor: pointer;
-  transition: transform 80ms ease, box-shadow 80ms ease, background 120ms ease, border-color 120ms ease;
+  transition: background 120ms ease, border-color 120ms ease;
 }
 
 .composer:not(.compact) .cbtn:hover:not(:disabled) {
   background: var(--surface-well);
   border-color: var(--primary);
-}
-
-.composer:not(.compact) .cbtn:active:not(:disabled) {
-  transform: translate(1px, 1px);
-}
-
-/* Open is a state, so it does not rest on the transitioned border alone (design.md §5). */
+}/* Open is a state, so it does not rest on the transitioned border alone (design.md §5). */
 .composer:not(.compact) .cbtn[aria-expanded='true'] {
   border-color: var(--primary);
   box-shadow: inset 0 0 0 1px var(--primary);
@@ -797,9 +753,7 @@ button.pill,
 .composer:not(.compact) .cbtn.send {
   background: var(--btn-primary-bg);
   border-color: var(--border-strong);
-  box-shadow: var(--shadow-raise);
   color: var(--btn-primary-fg);
-  transition: transform 80ms ease, box-shadow 80ms ease;
 }
 
 .composer:not(.compact) .cbtn.send:hover:not(:disabled) {
@@ -807,32 +761,17 @@ button.pill,
   border-color: var(--border-strong);
 }
 
-/* The press: the block travels down-right onto its own shadow, as the primary button does. */
-.composer:not(.compact) .cbtn.send:active:not(:disabled) {
-  transform: translate(2px, 2px);
-  box-shadow: var(--shadow-press);
-}
-
 .composer:not(.compact) .cbtn.send.stop,
 .composer:not(.compact) .cbtn.send.stop:hover {
   background: none;
   border-color: var(--error);
-  box-shadow: none;
   color: var(--error-text);
-}
-
-.composer:not(.compact) .cbtn.send.stop:active {
-  transform: translate(1px, 1px);
-}
-
-/* Disabled flattens, as every button does: no shadow, a quiet edge, a legible label. Never a fade. */
+}/* Disabled flattens, as every button does: no shadow, a quiet edge, a legible label. Never a fade. */
 .composer:not(.compact) .cbtn:disabled {
   cursor: default;
   background: var(--surface-well);
   border-color: var(--border-hair);
-  box-shadow: none;
   color: var(--btn-disabled-fg);
-  transform: none;
 }
 
 .composer:not(.compact) .cbtn .ico {
@@ -960,12 +899,14 @@ button.pill,
   cursor: pointer;
 }
 
-/* Hover and keyboard focus are the same state: the well, and a rail — never colour alone. */
+/* Hover and keyboard focus share the well; focus keeps its ring, so it is never colour alone. */
 .menu-item:hover:not(:disabled),
 .menu-item:focus-visible {
   background: var(--surface-well);
-  box-shadow: inset 2px 0 0 var(--primary);
-  outline: none;
+}
+
+.menu-item:focus-visible {
+  outline-offset: -2px;
 }
 
 .menu-item:disabled {
@@ -1024,16 +965,13 @@ button.btn {
   font-size: var(--fs-btn);
   font-weight: var(--fw-label);
   line-height: 1;
-  letter-spacing: var(--lbl-tracking);
-  text-transform: uppercase;
   border: var(--border-width) solid var(--border-control);
   background: var(--surface-2);
   color: var(--text-1);
   border-radius: var(--r-field);
   padding: 8px 14px;
   cursor: pointer;
-  box-shadow: none;
-  transition: transform 80ms ease, box-shadow 80ms ease, background 120ms ease,
+  transition: background 120ms ease,
     border-color 120ms ease;
 }
 
@@ -1051,23 +989,11 @@ button.btn.primary {
   background: var(--btn-primary-bg);
   color: var(--btn-primary-fg);
   border-color: var(--border-strong);
-  box-shadow: var(--shadow-raise);
 }
 
 button.btn.primary:hover:not(:disabled) {
   background: var(--primary-fill-hover);
   border-color: var(--border-strong);
-}
-
-/* The press: the block travels down-right onto its own shadow. */
-button.btn.primary:active:not(:disabled) {
-  transform: translate(2px, 2px);
-  box-shadow: var(--shadow-press);
-}
-
-/* A secondary button has no shadow to travel onto, so it presses by stepping the same distance. */
-button.btn:active:not(:disabled) {
-  transform: translate(1px, 1px);
 }
 
 button.btn.danger {
@@ -1086,7 +1012,6 @@ button.btn:disabled {
   background: var(--surface-well);
   color: var(--btn-disabled-fg);
   border-color: var(--border-hair);
-  box-shadow: none;
 }
 
 button.linklike {
@@ -1162,7 +1087,6 @@ button.linklike:hover {
   display: flex;
   flex-direction: column;
   gap: var(--sp-3);
-  box-shadow: var(--shadow-card);
 }
 
 /*
@@ -1172,29 +1096,20 @@ button.linklike:hover {
 .card.disabled {
   background: var(--surface-well);
   border-color: var(--border-hair);
-  box-shadow: none;
 }
 
 /*
- * One hero per screen. In Chat that is the proposal card, and this is one of only two places pink
- * appears in the whole interface — the other is an element-reference chip.
- *
- * Its signature is a 2px accent edge and a 2px hard offset in the same accent. In option A the
- * offset was 4px, which at panel width is a bar of pink down two sides of the card; at 2px it
- * reads as an edge that has been deliberately doubled, which is the intent. This and the primary
- * button are the only two offsets in the system.
+ * One hero per screen. In Chat that is the proposal card. It is marked by a stronger edge and
+ * nothing else: no colour, no offset, no glow.
  */
 .card.hero {
-  border-width: 2px;
-  border-color: var(--accent-edge);
-  box-shadow: 2px 2px 0 var(--accent-edge);
+  border-color: var(--border-strong);
 }
 
 .card h4 {
   margin: 0;
   font-size: var(--fs-ui);
   font-weight: 400;
-  letter-spacing: 0.02em;
 }
 
 .card .desc {
@@ -1294,16 +1209,6 @@ details > summary::-webkit-details-marker {
   font-size: var(--fs-meta);
 }
 
-.empty::before {
-  content: '▚▚▚';
-  display: block;
-  font-family: var(--font-mono);
-  font-size: 16px;
-  letter-spacing: 0.2em;
-  color: var(--text-3);
-  margin-bottom: var(--sp-2);
-}
-
 /*
  * The mods already running on this page, offered from a new chat's empty state.
  *
@@ -1352,7 +1257,6 @@ details > summary::-webkit-details-marker {
   padding: var(--sp-2) var(--sp-4) var(--sp-3);
   background: var(--surface-1);
   border-top: var(--border-width) solid var(--border-hair);
-  box-shadow: inset 2px 0 0 var(--primary-fill);
   max-height: 60%;
   overflow: auto;
 }
@@ -1425,8 +1329,6 @@ details > summary::-webkit-details-marker {
   flex: none;
   font-size: var(--fs-label);
   font-weight: var(--fw-label);
-  text-transform: uppercase;
-  letter-spacing: var(--lbl-tracking);
   color: var(--text-3);
 }
 
@@ -1447,8 +1349,6 @@ details > summary::-webkit-details-marker {
   font-family: var(--font-ui);
   font-size: var(--fs-label);
   font-weight: var(--fw-label);
-  text-transform: uppercase;
-  letter-spacing: var(--lbl-tracking);
   color: var(--text-2);
   margin-bottom: var(--sp-1);
 }
@@ -1463,8 +1363,6 @@ details > summary::-webkit-details-marker {
  */
 .label.untested {
   font-family: var(--font-ui);
-  text-transform: none;
-  letter-spacing: 0;
   font-size: var(--fs-meta);
   font-weight: 400;
   color: var(--warn-text);
@@ -1475,8 +1373,6 @@ details > summary::-webkit-details-marker {
    warning about it. */
 .label.tested {
   font-family: var(--font-ui);
-  text-transform: none;
-  letter-spacing: 0;
   font-size: var(--fs-meta);
   font-weight: 400;
   color: var(--text-2);
@@ -1513,8 +1409,6 @@ label.field {
   font-family: var(--font-ui);
   font-size: var(--fs-label);
   font-weight: var(--fw-label);
-  text-transform: uppercase;
-  letter-spacing: var(--lbl-tracking);
   color: var(--text-2);
 }
 
@@ -1523,8 +1417,6 @@ label.field > span {
   font-family: var(--font-ui);
   font-size: var(--fs-meta);
   font-weight: 400;
-  text-transform: none;
-  letter-spacing: 0;
   color: var(--text-2);
   line-height: 1.5;
 }
@@ -1533,8 +1425,6 @@ label.field input,
 label.field select,
 .field-row input {
   font: 400 var(--fs-body) / 1.4 var(--font-mono);
-  text-transform: none;
-  letter-spacing: 0;
   padding: 9px 11px;
   border: var(--border-width) solid var(--border-control);
   border-radius: var(--r-field);
@@ -1592,7 +1482,7 @@ input[type='checkbox'] {
   border: var(--border-width) solid var(--border-strong);
   position: relative;
   cursor: pointer;
-  transition: background 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
+  transition: background 120ms ease, border-color 120ms ease;
 }
 
 input[type='checkbox']::after {
@@ -1609,7 +1499,6 @@ input[type='checkbox']::after {
 
 input[type='checkbox']:checked {
   background: var(--live-fill);
-  box-shadow: var(--glow-fill);
 }
 
 input[type='checkbox']:checked::after {
@@ -1633,7 +1522,6 @@ input[type='checkbox']:checked::after {
   line-height: 1.55;
   color: var(--text-2);
   white-space: pre-wrap;
-  box-shadow: var(--shadow-raise);
 }
 
 /* A notice inside a card is already inset: no outer margin, quieter surface, no second shadow. */
@@ -1641,7 +1529,6 @@ input[type='checkbox']:checked::after {
   margin: 0;
   background: var(--surface-well);
   border: 1px solid var(--border-hair);
-  box-shadow: none;
 }
 
 .steps {
@@ -1684,45 +1571,23 @@ input[type='checkbox']:checked::after {
   gap: var(--sp-4);
 }
 
-/* 26px display type has room here, unlike the 420px panel. */
 .page h2 {
   font-size: var(--fs-title);
-  font-weight: 400;
-  letter-spacing: 0.01em;
+  font-weight: var(--fw-heading);
   margin: 0;
   color: var(--text-1);
 }
 
-/*
- * The wordmark: the pixel mark, then "usermods" in the display face with the accent's hard offset
- * behind it — the banner's own treatment, at UI scale.
- */
+/* The wordmark: the product mark, then "usermods" in Geist semibold. */
 .wordmark {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-family: var(--font-display);
-  font-size: 18px;
-  font-weight: 400;
-  letter-spacing: 0.04em;
+  font-family: var(--font-ui);
+  font-size: var(--fs-wordmark);
+  font-weight: var(--fw-heading);
   text-transform: lowercase;
-  color: var(--primary-text);
-  /* No offset behind it — see the note on .dash-head h1: at this size a 1px colour edge on a pixel
-     face reads as chromatic fringing rather than as the banner's hard shadow. */
-}
-
-/*
- * The brand mark is pixel art on a 16-unit grid (assets/icon-source.png), so it is only ever
- * drawn at a whole multiple of 16 CSS px — 16 here, 32 in the dashboard header. Any other size
- * puts block boundaries between device pixels and the hard edges turn to fringe.
- *
- * image-rendering: pixelated is what makes that hold on a HiDPI screen. It carries its own blue
- * tile, so it needs no treatment per theme and reads the same in day and night.
- */
-.brand-mark {
-  display: block;
-  flex: none;
-  image-rendering: pixelated;
+  color: var(--text-1);
 }
 
 .break {
@@ -1760,18 +1625,15 @@ input[type='checkbox']:checked::after {
   min-width: 28px;
   min-height: 28px;
   padding: var(--sp-1) var(--sp-2);
-  /* --border-control, not --border-hair: the hairline is a divider tone at 1.46:1 and at this size
-     it leaves two naked icons where there should be two buttons. A control's outline is what says
-     "this is a control", so it answers to the 3:1 UI rule. */
-  border: var(--border-width) solid var(--border-control);
+  /* Ghost buttons: the icon and its hover surface say "button"; a resting outline on every
+     utility would make the bar a row of boxes. The hit target stays 28px. */
+  border: var(--border-width) solid transparent;
   border-radius: var(--r-field);
   background: none;
   font-family: var(--font-ui);
   font-size: var(--fs-label);
   font-weight: var(--fw-label);
   line-height: 1;
-  letter-spacing: var(--lbl-tracking);
-  text-transform: uppercase;
   color: var(--text-2);
   cursor: pointer;
   transition: color 120ms ease, background 120ms ease, border-color 120ms ease;
@@ -1788,13 +1650,13 @@ input[type='checkbox']:checked::after {
 }
 
 .tabs button.tab-action:hover {
-  color: var(--primary-text);
-  border-color: var(--primary);
+  color: var(--text-1);
+  border-color: var(--border-card);
   background: var(--surface-2);
 }
 
 .tabs .theme-toggle:hover {
-  border-color: var(--primary);
+  border-color: var(--border-card);
 }
 
 /* The icons sit on the text colour, so every state above moves the mark with the label. */
@@ -2071,7 +1933,7 @@ button.attach:focus-visible {
   border-radius: 8px;
   background: var(--btn-primary-bg);
   color: var(--btn-primary-fg);
-  font: 600 10px/16px var(--font-mono);
+  font: 600 12px/16px var(--font-mono);
   text-align: center;
   vertical-align: 1px;
 }

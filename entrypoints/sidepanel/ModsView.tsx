@@ -68,7 +68,7 @@ export function ModsView({ tabId, pageUrl, host, onEditInChat }: { tabId: number
       // the current page is on — so switching tabs would show the wrong chat and silently drop the
       // handoff. Saying so beats a tab switch that appears to have done nothing.
       if (r.host && r.host !== host) {
-        setStatus(`“${m.name}” is for ${r.host}. Its chat is ready — open ${r.likelyUrl || r.host} and the panel will land on it.`);
+        setStatus(`“${m.name}” is for ${r.host}. Its chat is ready. Open ${r.likelyUrl || r.host} and the panel will land on it.`);
         return;
       }
       onEditInChat();

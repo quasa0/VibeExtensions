@@ -65,7 +65,7 @@ export function SentImages({ images, onOpen }: { images: ImageThumb[]; onOpen?: 
           );
         }
         return (
-          <button key={i} className="attach" onClick={() => onOpen(img)} title={`${label} — click to view full size`}>
+          <button key={i} className="attach" onClick={() => onOpen(img)} title={`${label}, click to view full size`}>
             <img src={img.thumb} alt={label} />
           </button>
         );

@@ -25,15 +25,14 @@
   flex-wrap: wrap;
 }
 
-/* The wordmark: one of the display face's two jobs, and its largest appearance anywhere. */
+/* The wordmark, at its largest. */
 .sg-head h1 {
-  font-family: var(--font-display);
+  font-family: var(--font-ui);
   font-size: 30px;
-  font-weight: 400;
+  font-weight: var(--fw-heading);
   margin: 0;
-  letter-spacing: 0.02em;
   text-transform: lowercase;
-  color: var(--primary-text);
+  color: var(--text-1);
 }
 
 .sg-head p {
@@ -45,21 +44,17 @@
 }
 
 /* A section of the guide. */
+/* One continuous canvas: sections are separated by space and a hairline, not boxed. */
 .sg-section {
-  background: var(--surface-1);
-  border: var(--border-width) solid var(--border-strong);
-  border-radius: var(--r-card);
-  padding: 18px 20px;
-  margin-bottom: 20px;
+  border-top: var(--border-width) solid var(--border-hair);
+  padding: 24px 0;
 }
 
 .sg-section > h2 {
   font-family: var(--font-ui);
-  font-size: 14px;
-  font-weight: var(--fw-label);
-  text-transform: uppercase;
-  letter-spacing: var(--lbl-tracking);
-  color: var(--primary-text);
+  font-size: var(--fs-title);
+  font-weight: var(--fw-heading);
+  color: var(--text-1);
   margin: 0 0 4px;
 }
 
@@ -88,8 +83,6 @@
   font-family: var(--font-ui);
   font-size: var(--fs-label);
   font-weight: var(--fw-label);
-  text-transform: uppercase;
-  letter-spacing: var(--lbl-tracking);
   color: var(--text-2);
   margin: 0 0 8px;
 }
@@ -115,7 +108,6 @@
 
 .sg-swatch {
   border: var(--border-width) solid var(--border-strong);
-  box-shadow: var(--shadow-press);
 }
 
 .sg-swatch .chipcolor {
@@ -138,15 +130,10 @@
   font-weight: 600;
 }
 
-/* The "don't" marker, so a counter-example can never be mistaken for a pattern. */
-.sg-dont {
-  border-left: 3px solid var(--error);
-  padding-left: 10px;
-}
-
+/* The counter-example is named in its own first word ("Don't."), so it needs no coloured rail. */
+.sg-dont,
 .sg-do {
-  border-left: 3px solid var(--live);
-  padding-left: 10px;
+  padding: 0;
 }
 
 .sg-pair {

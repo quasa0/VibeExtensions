@@ -1306,8 +1306,8 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
       const scope = r.runsHere
         ? ''
         : r.likelyUrl
-          ? ` It does not run on this page — tools will inspect the tab you are on. It runs on ${r.likelyUrl}.`
-          : ' It does not run on this page — tools will inspect the tab you are on.';
+          ? ` It does not run on this page. Tools will inspect the tab you are on. It runs on ${r.likelyUrl}.`
+          : ' It does not run on this page. Tools will inspect the tab you are on.';
       setArtifactNote(`${where}${scope}`);
     } catch (e) {
       updateItems((prev) => [...prev, { kind: 'error', text: `Could not open that mod: ${e instanceof Error ? e.message : String(e)}` }]);

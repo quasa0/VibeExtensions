@@ -300,7 +300,7 @@
  * ------------------------------------------------------------------------ */
 
 .md :where(a) {
-  color: var(--primary-text);
+  color: var(--info-text);
   text-decoration: underline;
   text-underline-offset: 2px;
   /* A bare URL in a reply is frequently longer than the column. */

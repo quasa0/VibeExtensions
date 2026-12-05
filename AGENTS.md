@@ -1,10 +1,10 @@
 # Project instructions
 
-## Canonical branding: BBS Underground
+## Interface design: the Vercel visual system
 
-Kenneth chose **03 BBS Underground** as the canonical usermods style on 2026-09-19. Use it for all branding and future visual work. Read [docs/branding.md](docs/branding.md) for the palette, visual rules, installed assets and remaining UI work. The visual source of truth is `docs/banner.png`; the primary icon is `assets/icon.svg`, rendered into `public/icon/`.
+The interface follows the Vercel visual system (https://vercel.com/design.md), applied on 2026-12-05. It supersedes the BBS Underground and Volt OS UI direction. Monochrome first. Geist and Geist Mono, bundled from `@fontsource`. No gradients, glows, shadows, pixel type, tracked uppercase labels or coloured side rails. Colour appears only for state, action and data, and always with a word or a shape. `entrypoints/sidepanel/tokens.css` holds the tokens, and `test/contrast.test.ts` enforces the contrast ratios and these bans. Read [docs/branding.md](docs/branding.md) for what still stands from the old brand: the icon and the banner artwork are unchanged.
 
-This supersedes the older Volt OS branding direction. Preserve UI readability, accessible interactions and functional behavior while applying the BBS style. Keep this preference in this project only; do not copy it into global memory or instructions.
+Do not put the Vercel logo, wordmark or authorship shell in the extension. The system is applied as a design language only.
 
 ## Every change goes through a pull request
 

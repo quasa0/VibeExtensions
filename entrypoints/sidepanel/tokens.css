@@ -1,82 +1,35 @@
 /*
- * The usermods design tokens — OPTION B: the muted banner palette.
+ * The usermods design tokens, in the Vercel visual system (https://vercel.com/design.md).
  *
- * FIRST PRINCIPLE: CALM, BRANDED, LEGIBLE — IN THAT ORDER.
+ * Monochrome first. Colour appears only where it carries state, action or data, and it is always
+ * paired with a word or a shape. The page is one continuous canvas: hierarchy comes from type
+ * weight, spacing and alignment before surfaces, and a surface or boundary has to earn its place.
  *
- * This is one of two designs built from the same identity. The other (option A, on `main`) takes
- * the banner literally: the electric blue IS the page, every panel takes a 2px bright border and a
- * hard ink shadow, and every label is pixel type. It is unmistakably the brand and it is loud.
+ *   night   pure black page, near-black panels, hairline borders, an inverted (light) primary
+ *   day     off-white page, white panels, hairline borders, an ink (dark) primary
  *
- * This option keeps the brand and turns the volume down. The reasoning is that the banner is a
- * poster and the side panel is a place you read in for half an hour at a time, and those two want
- * different things from the same six colours. A poster wants the colour to be the subject. A
- * reading surface wants the colour to be the frame.
- *
- * So the rule here is the inverse of option A's:
- *
- *   > Take the banner's hue, then pull its CHROMA down for anything larger than a dot or a border.
- *   > Saturation is a highlighter: it marks the few things that are alive, selected or wrong, and
- *   > it stops being informative the moment it covers a whole page.
- *
- * The identity hexes are NOT edited — they are still the brand, they are still recorded below, and
- * the icon, banner and store artwork still use them literally. What changes is how much of the
- * interface each one is allowed to cover:
- *
- *   electric blue  #1008C8   the hue of the page, the panels and the primary — at low chroma for
- *                            surfaces, at moderate chroma for the primary fill
- *   lime           #AEFF24   ALIVE ONLY: the running turn, an ok dot, an enabled toggle, a
- *                            progress fill. Never a large fill, never a tab block.
- *   cyan           #00E5F2   focus and info
- *   ink            #030B16   the darkest step of the surface ramp
- *   magenta        #F343D3   SPARINGLY: the hero proposal card's edge, and element-reference
- *                            chips. Nothing else.
- *   yellow         #FFF345   warning
- *
- * Every interface tone below was derived in OKLCH from those hexes with the HUE HELD and the
- * chroma reduced — the derivation is in the comments at each scale, and the ratios are asserted by
- * test/contrast.test.ts rather than claimed here.
- *
- * SURFACES. Dark theme: a deep navy/ink page with slightly lighter navy panels. Blue-cast, not
- * green-cast — every surface sits on hue 266, the banner blue's own hue, so the greys are never
- * neutral and never teal. Light theme: a soft cool white page with white panels. The ambient wash
- * is faint enough that you have to look for it, and nothing is ever drawn behind text.
- *
- * STRUCTURE. Small radii (4-6px) and 1px borders. There is exactly one hard 2px offset shadow in
- * the system and it appears on two things: the primary button and the hero card. Every other panel
- * is separated from the page by a luminance step and a 1px line, which is enough here precisely
- * because the page is no longer the same lightness as the panels.
- *
- * TYPE. The pixel display face (Jersey 10) is reserved for the `usermods` wordmark and the large
- * stat numbers on the dashboard. Every label, tab, button, section label and heading is the text
- * face at 600 — semibold carries the boldness that the pixel face used to carry, and it is legible
- * at 12px in a way pixel type is not. Section labels stay uppercase and tracked.
+ * What was removed, and must not come back: gradients, glows, hard offset shadows, the pixel
+ * display face, uppercase tracked labels, and the pink accent. The accent role still exists
+ * because components read roles, not hues, but it is now a neutral emphasis tone.
  *
  * ROLES, NOT HUES. Components read --primary-*, --live-*, --accent-*, --info-*, --warn-*,
- * --error-*, --surface-*, --text-*. A component never names a hue, so re-tinting the brand is a
- * change to this file alone. The old Volt OS names survive as deprecated aliases at the very end.
+ * --error-*, --surface-* and --text-*. Re-tinting is a change to this file alone.
  *
- * Contrast is a gate, not a preference: test/contrast.test.ts parses this file and asserts every
- * pairing the UI renders, in both themes. AA (4.5:1 text, 3:1 UI) is the hard floor; body copy
- * targets 7:1 and clears it in both themes.
+ * TYPE. Geist for everything people read, Geist Mono for identifiers, code and anything copyable.
+ * Both ship inside the extension (@fontsource); an extension must never fetch a font remotely.
+ *
+ * BORDERS. A control edge (--border-control) clears 3:1 against the surface it sits on, because
+ * it is the only thing that says "this is a field". A panel edge (--border-card, --border-hair)
+ * is decoration that spacing already implies, so it is deliberately quiet.
+ *
+ * Contrast is a gate: test/contrast.test.ts parses this file and asserts every pairing the UI
+ * renders, in both themes. Keep one `--token: value;` per line.
  */
 
 :root {
-  /*
-   * Native controls — the select popup, checkboxes, date inputs, scrollbars — are painted by the
-   * engine, not by these tokens, and `color-scheme` is the only thing that tells it which way. It
-   * is declared here as well as on the element (lib/theme.ts) so it is already right on the very
-   * first paint, before any script has run.
-   */
   color-scheme: dark;
 
-  /* =========================================================================
-   * IDENTITY — the banner's own six colours, unaltered.
-   *
-   * These are the brand. They are the same in both themes and in both design options, and they
-   * must never be edited to fix a contrast problem: fix it with a tonal step below, or by changing
-   * the surface. In THIS option they are used directly only at dot scale (the lime ok dot, the
-   * pink hero edge); everything larger is a reduced-chroma derivative.
-   * ====================================================================== */
+  /* Identity. The mark is the only place the product has colour of its own. */
   --brand-blue: #1008c8;
   --brand-lime: #aeff24;
   --brand-cyan: #00e5f2;
@@ -84,297 +37,103 @@
   --brand-pink: #f343d3;
   --brand-yellow: #fff345;
 
-  /* =========================================================================
-   * SURFACE RAMP — hue 266 (the banner blue's own hue) at chroma 0.025-0.031.
-   *
-   * That chroma is roughly a TENTH of the banner blue's 0.256, which is what makes these read as
-   * navy rather than as blue. Holding the hue is what stops them reading as neutral grey: put this
-   * ramp beside a true grey and the cast is obvious, which is the whole point — the brand is in
-   * the surfaces even when no brand colour is on screen.
-   * ====================================================================== */
-  --navy-900: #0c1220; /* oklch(18.5% 0.030 266) — the page */
-  --navy-850: #121723; /* oklch(20.5% 0.026 266) — the well */
-  --navy-800: #181e2b; /* oklch(23.5% 0.028 266) — the reading panel */
-  --navy-700: #212737; /* oklch(27.5% 0.030 266) — raised */
-  --navy-600: #2c3341; /* oklch(32.0% 0.028 266) — hairline dividers inside a panel */
-  --navy-500: #6b748a; /* oklch(56.0% 0.035 266) — control and panel edges; 3.18:1 worst case */
+  --bg-app: #000000;
+  --bg-ambient: #000000;
 
-  /* =========================================================================
-   * TONAL SCALES — derived in OKLCH holding each identity hue steady, chroma reduced.
-   *
-   * 300 is the tint that carries text on dark surfaces, 500 the fill, 700/800 the deep tone that
-   * carries text on white. Only the steps the UI actually uses are defined.
-   * ====================================================================== */
-
-  /* Blue — hue 266, the banner's own. Chroma 0.105-0.175 against the banner's 0.256. */
-  --blue-200: #bdd0fd; /* oklch(86.0% 0.075 266) — hover tint of primary text on dark */
-  --blue-300: #98b6fb; /* oklch(78.0% 0.105 266) — primary as TEXT/BORDER on dark; 8.27:1 */
-  --blue-500: #3053bc; /* oklch(48.0% 0.170 266) — the primary FILL on dark; white on it is 6.80:1 */
-  --blue-600: #2c4fbb; /* oklch(47.0% 0.175 266) — the primary fill and text in day; 6.72:1 on white */
-  --blue-700: #2241a1; /* oklch(41.5% 0.160 266) — pressed */
-  --blue-800: #17318d; /* oklch(36.0% 0.155 266) — pressed in day */
-
-  /*
-   * Lime — hue 130. This is the one role that keeps most of its chroma, because it is the one role
-   * that is only ever a dot, a 2px rule, a small knob or a thin progress fill. A colour that never
-   * covers more than a few hundred square pixels can be as saturated as it likes.
-   */
-  --lime-300: #c3ef88; /* oklch(89.0% 0.140 130) — hover of live text on dark */
-  --lime-400: #aae560; /* oklch(85.5% 0.175 130) — live/ok on dark; 11.18:1 on a panel */
-  --lime-500: #aeff24; /* the identity lime — the ok DOT, at dot scale only */
-  --lime-600: #b0ea69; /* oklch(87.0% 0.170 130) — the enabled toggle's fill in day, ink knob */
-  --lime-700: #4e6f23; /* oklch(50.0% 0.110 130) — live/ok as TEXT on white; 5.46:1 */
-
-  /*
-   * Pink — hue 336. Used SPARINGLY: the hero proposal card's edge, and element-reference chips.
-   * Nothing else in the product may take it, which is what makes the hero card findable.
-   *
-   * 300 sits at oklch(86%) rather than the mid tint one would reach for first, for the same reason
-   * option A did it: at 80% the accent and the error role sit under 1.6:1 apart in luminance, and
-   * luminance is the ONLY channel that survives a colour-vision deficiency simulation for this
-   * pair. 86% opens the gap to 2.11:1 without touching either hue. Do not darken this step.
-   */
-  --pink-300: #fabae8; /* oklch(86.0% 0.095 336) — accent TEXT on dark; 9.40:1 worst panel */
-  --pink-400: #d262ba; /* oklch(66.0% 0.175 336) — the hero card's edge on dark; 4.92:1 */
-  --pink-500: #f343d3; /* the identity magenta — chip edges at 1px, nothing larger */
-  --pink-600: #aa4e96; /* oklch(56.5% 0.150 336) — accent as TEXT and edge on white; 4.95:1 */
-
-  /* Cyan — hue 202. Focus and info. */
-  --cyan-300: #72d7de; /* oklch(82.0% 0.095 202) — info + focus ring on dark; 9.92:1 */
-  --cyan-500: #68e3ed; /* oklch(85.0% 0.110 202) — the info fill in day, ink label */
-  --cyan-700: #1d767d; /* oklch(52.0% 0.080 202) — info as TEXT on white; 5.02:1 */
-
-  /* Yellow — hue 105. Warning. */
-  --yellow-300: #e0d96e; /* oklch(87.0% 0.130 105) — warn on dark; 11.37:1 */
-  --yellow-500: #ece362; /* oklch(90.0% 0.150 105) — the warn fill in day, ink label */
-  --yellow-700: #6f6915; /* oklch(51.0% 0.100 105) — warn as TEXT on white; 5.33:1 */
-
-  /*
-   * Red — hue 27. NOT a banner colour: the banner has no red, and error needs one that cannot be
-   * mistaken for the pink accent.
-   *
-   * Hue alone does not achieve that, and muting the palette does not change that fact — it makes
-   * it slightly worse, because two desaturated colours are closer together than two saturated ones.
-   * Simulating protanopia, deuteranopia and tritanopia (Brettel LMS) collapses pink and red toward
-   * the same olive; under tritanopia they are within 1.1:1. So the separation is carried three
-   * ways at once and colour is the weakest of them:
-   *   - LIGHTNESS: the two roles are held at least 1.8:1 apart in relative luminance in BOTH
-   *     themes, which is the one channel a simulation cannot collapse. Night pairs a pale accent
-   *     (#FABAE8) with a mid red (#E66B61) for 2.00:1; day pairs a mid accent (#AA4E96) with a
-   *     deep red (#861213) for 2.01:1. Both are asserted by test/contrast.test.ts;
-   *   - FORM: an error is the only thing that takes a filled left rail / a solid outlined block,
-   *     and the accent is the only thing that takes the hero's offset edge;
-   *   - WORDS: every error state carries a word ("failed", "error"), never colour alone.
-   * This is recorded as a hard rule in docs/design.md; do not "fix" it by re-hueing.
-   */
-  --red-400: #e66b61; /* oklch(67.5% 0.155 27) — error on dark; 4.71:1 worst panel */
-  --red-800: #861213; /* oklch(40.0% 0.150 27) — error as TEXT and fill on white; 9.37:1 */
-
-  /* =========================================================================
-   * THEME: NIGHT (the default)
-   *
-   * A deep navy page with slightly lighter navy panels on it. The panel is separated from the page
-   * by a real luminance step (1.30:1) plus a 1px edge — which is the structural reason this option
-   * can drop option A's 2px bright border and hard shadow on every card. Option A could not: its
-   * blue page and ink panel were 1.68:1 apart with the panel DARKER, so only a bright outline
-   * could carry the edge.
-   * ====================================================================== */
-
-  /* The page. Deep navy, blue-cast, no texture. */
-  --bg-app: #0c1220;
-
-  /*
-   * The page's decoration: two corner washes at a whisper, and nothing behind text. It is a
-   * background-image, so anything that must carry prose paints its own solid --surface-* over it.
-   * The alphas are roughly a third of option A's — at this strength you notice it only when you
-   * look for it, which is the intent.
-   */
-  --bg-ambient:
-    radial-gradient(560px 400px at 108% -8%, rgba(174, 255, 36, 0.035), transparent 72%),
-    radial-gradient(480px 360px at -12% 106%, rgba(243, 67, 211, 0.04), transparent 72%), #0c1220;
-
-  /* Surfaces: solid, never gradient — text has to sit on one flat colour. */
-  --surface-1: #181e2b; /* the reading panel: cards, the transcript, the composer */
-  --surface-2: #212737; /* raised: a hovered row, your own message, a header strip */
-  --surface-well: #121723; /* inset: code blocks, the source editor, tool output */
+  --surface-1: #0a0a0a;
+  --surface-2: #171717;
+  --surface-well: #111111;
   --surface-card: var(--surface-1);
   --surface-hi: var(--surface-2);
   --surface-lo: var(--surface-well);
 
-  /*
-   * Borders. 1px, and quiet. The panel edge and the control edge are the SAME value here, which
-   * they could not be in option A: there the panel edge had to be bright enough to separate two
-   * surfaces of nearly equal lightness, so it shouted. Here the luminance step does that job and
-   * the line only has to confirm it.
-   */
-  --border-strong: var(--navy-500); /* 3.18:1 worst case — a UI boundary, and it clears 3:1 */
-  --border-card: var(--navy-500);
-  --border-control: var(--navy-500);
-
-  /* The one quieter line: separators INSIDE a panel, where no boundary is being asserted. */
-  --border-hair: var(--navy-600);
+  --border-strong: #6e6e6e;
+  --border-card: #2e2e2e;
+  --border-control: #6e6e6e;
+  --border-hair: #1f1f1f;
   --border-width: 1px;
 
-  /*
-   * The hard offset shadow. Zero blur, as in option A — depth in this system is never a blur — but
-   * it is now 2px and it appears in exactly TWO places: the primary button and the hero card. Two
-   * uses is what makes it a signature instead of a texture.
-   */
-  --shadow-card: none;
-  --shadow-raise: 2px 2px 0 rgba(3, 11, 22, 0.55);
-  --shadow-press: 1px 1px 0 rgba(3, 11, 22, 0.55);
+  --text-1: #ededed;
+  --text-2: #a8a8a8;
+  --text-3: #8f8f8f;
+  --text-on-fill: #0a0a0a;
+  --text-on-primary: #0a0a0a;
 
-  /* Text. The blue-cast neutral family, on the same hue 266 as the surfaces. */
-  --text-1: #f1f3f9; /* 15.03:1 on a panel, 16.85:1 on the page — body copy clears the 7:1 target */
-  --text-2: #b8bece; /* 8.94:1 on a panel — descriptions, help, notice bodies */
-  --text-3: #999eab; /* 6.22:1 on a panel — placeholders, markers, meta */
-  --text-on-fill: var(--navy-900); /* the label on a lime / cyan / yellow fill */
-  --text-on-primary: #ffffff; /* the label on the blue fill: 6.80:1 */
+  --primary: #ededed;
+  --primary-fill: #ededed;
+  --primary-fill-hover: #ffffff;
+  --primary-fill-press: #cfcfcf;
+  --primary-text: #ededed;
+  --primary-on-fill: #0a0a0a;
 
-  /* --- Roles -------------------------------------------------------------- */
+  --live: #62c073;
+  --live-text: #62c073;
+  --live-fill: #46a758;
+  --live-on-fill: #000000;
+  --live-dot: #62c073;
+  --live-tint: rgba(98, 192, 115, 0.1);
+  --live-edge: rgba(98, 192, 115, 0.5);
 
-  /* PRIMARY — brand, and the main interactive colour: buttons, links, active tab, selected rows. */
-  --primary: var(--blue-300);
-  --primary-fill: var(--blue-500);
-  --primary-fill-hover: #3a60cc;
-  --primary-fill-press: var(--blue-700);
-  --primary-text: var(--blue-300);
-  --primary-on-fill: var(--text-on-primary);
+  --accent: #ededed;
+  --accent-text: #ededed;
+  --accent-fill: #ededed;
+  --accent-on-fill: #0a0a0a;
+  --accent-tint: rgba(255, 255, 255, 0.07);
+  --accent-edge: #6e6e6e;
 
-  /* LIVE / OK — the running turn, an enabled mod, a healthy status, a progress fill. */
-  --live: var(--lime-400);
-  --live-text: var(--lime-400);
-  --live-fill: var(--lime-400);
-  --live-on-fill: var(--navy-900);
-  --live-dot: var(--lime-500); /* at dot scale the identity lime itself */
-  --live-tint: rgba(174, 255, 36, 0.1);
-  --live-edge: rgba(170, 229, 96, 0.5);
+  --info: #52a8ff;
+  --info-text: #52a8ff;
+  --info-fill: #52a8ff;
+  --info-on-fill: #000000;
+  --info-tint: rgba(82, 168, 255, 0.1);
+  --focus-ring: #52a8ff;
 
-  /* ACCENT — the hero card's edge and element-reference chips. Nothing else. */
-  --accent: var(--pink-300);
-  --accent-text: var(--pink-300);
-  --accent-fill: var(--pink-400);
-  --accent-on-fill: var(--navy-900);
-  --accent-tint: rgba(243, 67, 211, 0.1);
-  --accent-edge: var(--pink-400);
+  --warn: #f5a524;
+  --warn-text: #f5a524;
+  --warn-fill: #f5a524;
+  --warn-on-fill: #000000;
+  --warn-bg: rgba(245, 165, 36, 0.1);
 
-  /* INFO — and the focus ring, which is always cyan so it is never confused with a state. */
-  --info: var(--cyan-300);
-  --info-text: var(--cyan-300);
-  --info-fill: var(--cyan-300);
-  --info-on-fill: var(--navy-900);
-  --info-tint: rgba(114, 215, 222, 0.1);
-  --focus-ring: var(--cyan-300); /* 9.92:1 on a panel, 11.12:1 on the page */
+  --error: #ff6166;
+  --error-text: #ff6166;
+  --error-fill: #ff6166;
+  --error-on-fill: #000000;
+  --error-bg: rgba(255, 97, 102, 0.08);
 
-  /* WARN — attention, not failure. Never glows. */
-  --warn: var(--yellow-300);
-  --warn-text: var(--yellow-300);
-  --warn-fill: var(--yellow-300);
-  --warn-on-fill: var(--navy-900);
-  --warn-bg: rgba(224, 217, 110, 0.1);
-
-  /* ERROR — failure. Never glows, always accompanied by a word. */
-  --error: var(--red-400);
-  --error-text: var(--red-400);
-  --error-fill: var(--red-400);
-  --error-on-fill: var(--navy-900); /* 5.91:1 — ink, not white */
-  --error-bg: rgba(230, 107, 97, 0.06);
-
-  /* Status dots are 7px UI components, so they answer to the 3:1 rule rather than the text rule. */
   --dot-ok: var(--live-dot);
   --dot-warn: var(--warn);
   --dot-error: var(--error);
 
-  /* Buttons. */
   --btn-primary-bg: var(--primary-fill);
   --btn-primary-fg: var(--primary-on-fill);
   --btn-disabled-fg: var(--text-3);
 
-  /* Data. Lime is 'alive', so a progress fill is lime — and it is thin. */
-  --fill-grad: linear-gradient(90deg, var(--lime-400), var(--cyan-300));
-  --track: rgba(152, 182, 251, 0.16);
+  --track: rgba(255, 255, 255, 0.14);
 
-  /* Selection: the primary, quietly. */
-  --selection-bg: rgba(48, 83, 188, 0.55);
+  --selection-bg: rgba(82, 168, 255, 0.4);
   --selection-fg: #ffffff;
 
-  /* =========================================================================
-   * TYPE
-   *
-   * Two faces do the work and a third signs the name:
-   *
-   *   --font-ui       the system UI stack. EVERY label, tab, button, section label, heading and
-   *                   sentence in the product. Weight 600 is what carries emphasis — it is the
-   *                   thing that replaced option A's pixel labels, and it is legible at 12px in a
-   *                   way pixel type is not.
-   *   --font-mono     IBM Plex Mono. Identifiers, code, and anything the user might copy.
-   *   --font-display  Jersey 10. TWO USES ONLY: the `usermods` wordmark, and the large stat
-   *                   numbers on the dashboard. It is the signature, not the voice.
-   *
-   *                   The face itself is the one option A landed on, and for the same reason:
-   *                   Jersey 10's capital C is open across about a third of the glyph's height,
-   *                   where Pixelify Sans's aperture is one pixel-unit on a seven-unit glyph and
-   *                   closes into an O at every size, so CHAT read as OHAT on the most-clicked
-   *                   controls in the product. That defect matters far less here — nothing but the
-   *                   wordmark and four numerals is set in it — but there was no reason to go back
-   *                   to a face that cannot hold its own letters apart.
-   * ====================================================================== */
-  --font-display: 'Jersey 10', ui-monospace, monospace;
-  --font-ui:
-    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Helvetica, sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --font-ui: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Helvetica, sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, 'SF Mono', Menlo, monospace;
 
-  /*
-   * The weight that carries emphasis. It is a token because it is a design decision, not a local
-   * choice: 600 on the system stack is the boldness budget for the whole interface.
-   */
-  --fw-label: 600;
+  --fw-label: 500;
+  --fw-heading: 600;
 
-  /*
-   * Sizes. The floor rose against option A, because these are now set in a proportional face at a
-   * real weight rather than in pixel type — 12px of semibold system UI is comfortably readable
-   * where 12px of pixel type is a squint. Body is 13px and code is 12px, both of which are floors.
-   */
   --fs-micro: 12px;
-  --fs-label: 12px;
+  --fs-label: 13px;
   --fs-meta: 12px;
-  --fs-body: 13px;
+  --fs-body: 14px;
   --fs-ui: 14px;
-  --fs-btn: 12px;
-  --fs-stat: 26px; /* the display face, so it is sized for its smaller cap-height per em */
-  --fs-title: 15px;
-  --fs-wordmark: 26px; /* the display face again */
+  --fs-btn: 13px;
+  --fs-stat: 28px;
+  --fs-title: 16px;
+  --fs-wordmark: 18px;
 
-  /*
-   * Tracking for uppercase section labels. Smaller than option A's 0.08em: that value was set for
-   * pixel glyphs, which need more air between them than a sans does. On the system face at 600 it
-   * would read as a logo rather than as a label.
-   */
-  --lbl-tracking: 0.06em;
+  --r-card: 8px;
+  --r-field: 6px;
+  --r-pill: 6px;
+  --r-bar: 3px;
 
-  /*
-   * Radii. Small, not square and not round: 4-6px is enough to say "this is a soft interface"
-   * without reading as a bubble. Option A is square throughout because the banner is built from
-   * squares; this option keeps the banner's structure in the layout and its hardness only in the
-   * two offset shadows.
-   */
-  --r-card: 6px;
-  --r-field: 4px;
-  --r-pill: 4px;
-  --r-bar: 4px;
-
-  /*
-   * Glow. ONLY alive things glow or pulse, and alive is always lime. There is no other glow in the
-   * system — the hero is marked by its edge and its offset, the active tab by a solid primary
-   * block, and a card by its luminance step.
-   */
-  --glow-dot: 0 0 6px rgba(174, 255, 36, 0.5);
-  --glow-fill: 0 0 8px rgba(174, 255, 36, 0.3);
-  --glow-hero: none;
-  --glow-text: none;
-  --glow-tab: none;
-
-  /* Spacing rhythm. */
   --sp-1: 4px;
   --sp-2: 8px;
   --sp-3: 12px;
@@ -385,253 +144,167 @@
 }
 
 /*
- * ---------------------------------------------------------------------------
- * THEME: DAY
- * ---------------------------------------------------------------------------
- *
- * A soft cool white page with white panels on it. The page is tinted on the same hue 266 as the
- * night surfaces, so the two themes are recognisably the same product rather than a palette and
- * its inverse.
- *
- * What changes from night, and why:
- *   - every identity colour that has to carry TEXT drops to its deep step: lime, cyan, yellow and
- *     pink are all unreadable as text on white (lime #AEFF24 on white is 1.4:1);
- *   - the primary becomes a deep blue on the banner's hue, 6.72:1 on white, used as text and as
- *     the fill alike;
- *   - borders darken to clear 3:1 on white;
- *   - glows go to none. There is no neon in daylight; "alive" is carried by a lime fill with an
- *     ink label, and by the knob's travel.
- *
- * test/contrast.test.ts parses exactly this block. Keep one `--token: value;` per line.
+ * THEME: DAY. Same roles, light values. The System theme reaches the same values through the OS
+ * preference; test/contrast.test.ts asserts the two blocks are identical.
  */
 :root[data-theme='light'] {
   color-scheme: light;
 
-  --bg-app: #f0f3fa;
-  --bg-ambient:
-    radial-gradient(560px 400px at 108% -8%, rgba(78, 111, 35, 0.035), transparent 72%),
-    radial-gradient(480px 360px at -12% 106%, rgba(170, 78, 150, 0.035), transparent 72%), #f0f3fa;
+  --bg-app: #fafafa;
+  --bg-ambient: #fafafa;
 
   --surface-1: #ffffff;
-  --surface-2: #ffffff;
-  --surface-well: #f6f8fd;
+  --surface-2: #f5f5f5;
+  --surface-well: #f5f5f5;
   --surface-card: var(--surface-1);
   --surface-hi: var(--surface-2);
   --surface-lo: var(--surface-well);
 
-  /* 3.37:1 on white, 3.03:1 on the page — a UI boundary, and quiet enough to stay a boundary. */
-  --border-strong: #848c9f;
-  --border-card: #848c9f;
-  --border-control: #848c9f;
-  --border-hair: #dde2ec;
+  --border-strong: #8a8a8a;
+  --border-card: #e0e0e0;
+  --border-control: #8a8a8a;
+  --border-hair: #ebebeb;
   --border-width: 1px;
 
-  --shadow-card: none;
-  --shadow-raise: 2px 2px 0 rgba(28, 35, 49, 0.28);
-  --shadow-press: 1px 1px 0 rgba(28, 35, 49, 0.28);
-
-  --text-1: #1c2331;
-  --text-2: #485061;
-  --text-3: #61697b;
-  --text-on-fill: #1c2331;
+  --text-1: #171717;
+  --text-2: #4d4d4d;
+  --text-3: #666666;
+  --text-on-fill: #ffffff;
   --text-on-primary: #ffffff;
 
-  --primary: #2c4fbb;
-  --primary-fill: #2c4fbb;
-  --primary-fill-hover: #1f3da5;
-  --primary-fill-press: #17318d;
-  --primary-text: #2c4fbb;
+  --primary: #171717;
+  --primary-fill: #171717;
+  --primary-fill-hover: #383838;
+  --primary-fill-press: #4d4d4d;
+  --primary-text: #171717;
   --primary-on-fill: #ffffff;
 
-  /* LIVE: lime cannot carry text on white, so text drops to lime-700 while the FILL stays lime. */
-  --live: #4e6f23;
-  --live-text: #4e6f23;
-  --live-fill: #b0ea69;
-  --live-on-fill: #1c2331;
-  --live-dot: #4e6f23;
-  --live-tint: #eaf5e0;
-  --live-edge: #4e6f23;
+  --live: #297a3a;
+  --live-text: #297a3a;
+  --live-fill: #297a3a;
+  --live-on-fill: #ffffff;
+  --live-dot: #297a3a;
+  --live-tint: #eaf6ec;
+  --live-edge: #297a3a;
 
-  --accent: #aa4e96;
-  --accent-text: #aa4e96;
-  --accent-fill: #e58acf;
-  --accent-on-fill: #1c2331;
-  --accent-tint: #fdf3fa;
-  --accent-edge: #aa4e96;
+  --accent: #171717;
+  --accent-text: #171717;
+  --accent-fill: #171717;
+  --accent-on-fill: #ffffff;
+  --accent-tint: #f0f0f0;
+  --accent-edge: #8a8a8a;
 
-  --info: #1d767d;
-  --info-text: #1d767d;
-  --info-fill: #68e3ed;
-  --info-on-fill: #1c2331;
-  --info-tint: #daf7f9;
-  --focus-ring: #2c4fbb;
+  --info: #0068d6;
+  --info-text: #0068d6;
+  --info-fill: #0068d6;
+  --info-on-fill: #ffffff;
+  --info-tint: #e8f2ff;
+  --focus-ring: #0068d6;
 
-  --warn: #6f6915;
-  --warn-text: #6f6915;
-  --warn-fill: #ece362;
-  --warn-on-fill: #1c2331;
-  --warn-bg: #f3f2db;
+  --warn: #915b00;
+  --warn-text: #915b00;
+  --warn-fill: #f5a524;
+  --warn-on-fill: #000000;
+  --warn-bg: #fff4e0;
 
-  --error: #861213;
-  --error-text: #861213;
-  --error-fill: #861213;
+  --error: #c4262e;
+  --error-text: #c4262e;
+  --error-fill: #c4262e;
   --error-on-fill: #ffffff;
-  --error-bg: #ffe9e5;
+  --error-bg: #fdecee;
 
-  --dot-ok: #4e6f23;
-  --dot-warn: #6f6915;
-  --dot-error: #861213;
+  --dot-ok: #297a3a;
+  --dot-warn: #915b00;
+  --dot-error: #c4262e;
 
-  --btn-primary-bg: #2c4fbb;
+  --btn-primary-bg: #171717;
   --btn-primary-fg: #ffffff;
-  --btn-disabled-fg: #61697b;
+  --btn-disabled-fg: #666666;
 
-  --fill-grad: linear-gradient(90deg, #4e6f23, #1d767d);
-  --track: rgba(28, 35, 49, 0.1);
+  --track: rgba(0, 0, 0, 0.1);
 
-  --selection-bg: #ccd8f7;
-  --selection-fg: #1c2331;
-
-  /* No neon in daylight. Alive is a lime fill with an ink label, not a halo. */
-  --glow-dot: none;
-  --glow-fill: none;
-  --glow-hero: none;
-  --glow-text: none;
-  --glow-tab: none;
+  --selection-bg: #cfe5ff;
+  --selection-fg: #171717;
 }
 
-/*
- * Theme: System — the same day values, reached through the OS preference instead of an explicit
- * choice. CSS has no way to share a declaration block between a plain selector and a media query
- * without a build step, so this is a verbatim copy of the block above.
- *
- * It is not maintained by hand: test/contrast.test.ts asserts the two blocks declare exactly the
- * same tokens with exactly the same values, so any edit made to one and not the other fails the
- * test rather than shipping a theme that differs depending on how it was reached.
- */
 @media (prefers-color-scheme: light) {
   :root:not([data-theme]) {
     color-scheme: light;
 
-    --bg-app: #f0f3fa;
-    --bg-ambient:
-      radial-gradient(560px 400px at 108% -8%, rgba(78, 111, 35, 0.035), transparent 72%),
-      radial-gradient(480px 360px at -12% 106%, rgba(170, 78, 150, 0.035), transparent 72%), #f0f3fa;
+    --bg-app: #fafafa;
+    --bg-ambient: #fafafa;
 
     --surface-1: #ffffff;
-    --surface-2: #ffffff;
-    --surface-well: #f6f8fd;
+    --surface-2: #f5f5f5;
+    --surface-well: #f5f5f5;
     --surface-card: var(--surface-1);
     --surface-hi: var(--surface-2);
     --surface-lo: var(--surface-well);
 
-    --border-strong: #848c9f;
-    --border-card: #848c9f;
-    --border-control: #848c9f;
-    --border-hair: #dde2ec;
+    --border-strong: #8a8a8a;
+    --border-card: #e0e0e0;
+    --border-control: #8a8a8a;
+    --border-hair: #ebebeb;
     --border-width: 1px;
 
-    --shadow-card: none;
-    --shadow-raise: 2px 2px 0 rgba(28, 35, 49, 0.28);
-    --shadow-press: 1px 1px 0 rgba(28, 35, 49, 0.28);
-
-    --text-1: #1c2331;
-    --text-2: #485061;
-    --text-3: #61697b;
-    --text-on-fill: #1c2331;
+    --text-1: #171717;
+    --text-2: #4d4d4d;
+    --text-3: #666666;
+    --text-on-fill: #ffffff;
     --text-on-primary: #ffffff;
 
-    --primary: #2c4fbb;
-    --primary-fill: #2c4fbb;
-    --primary-fill-hover: #1f3da5;
-    --primary-fill-press: #17318d;
-    --primary-text: #2c4fbb;
+    --primary: #171717;
+    --primary-fill: #171717;
+    --primary-fill-hover: #383838;
+    --primary-fill-press: #4d4d4d;
+    --primary-text: #171717;
     --primary-on-fill: #ffffff;
 
-    --live: #4e6f23;
-    --live-text: #4e6f23;
-    --live-fill: #b0ea69;
-    --live-on-fill: #1c2331;
-    --live-dot: #4e6f23;
-    --live-tint: #eaf5e0;
-    --live-edge: #4e6f23;
+    --live: #297a3a;
+    --live-text: #297a3a;
+    --live-fill: #297a3a;
+    --live-on-fill: #ffffff;
+    --live-dot: #297a3a;
+    --live-tint: #eaf6ec;
+    --live-edge: #297a3a;
 
-    --accent: #aa4e96;
-    --accent-text: #aa4e96;
-    --accent-fill: #e58acf;
-    --accent-on-fill: #1c2331;
-    --accent-tint: #fdf3fa;
-    --accent-edge: #aa4e96;
+    --accent: #171717;
+    --accent-text: #171717;
+    --accent-fill: #171717;
+    --accent-on-fill: #ffffff;
+    --accent-tint: #f0f0f0;
+    --accent-edge: #8a8a8a;
 
-    --info: #1d767d;
-    --info-text: #1d767d;
-    --info-fill: #68e3ed;
-    --info-on-fill: #1c2331;
-    --info-tint: #daf7f9;
-    --focus-ring: #2c4fbb;
+    --info: #0068d6;
+    --info-text: #0068d6;
+    --info-fill: #0068d6;
+    --info-on-fill: #ffffff;
+    --info-tint: #e8f2ff;
+    --focus-ring: #0068d6;
 
-    --warn: #6f6915;
-    --warn-text: #6f6915;
-    --warn-fill: #ece362;
-    --warn-on-fill: #1c2331;
-    --warn-bg: #f3f2db;
+    --warn: #915b00;
+    --warn-text: #915b00;
+    --warn-fill: #f5a524;
+    --warn-on-fill: #000000;
+    --warn-bg: #fff4e0;
 
-    --error: #861213;
-    --error-text: #861213;
-    --error-fill: #861213;
+    --error: #c4262e;
+    --error-text: #c4262e;
+    --error-fill: #c4262e;
     --error-on-fill: #ffffff;
-    --error-bg: #ffe9e5;
+    --error-bg: #fdecee;
 
-    --dot-ok: #4e6f23;
-    --dot-warn: #6f6915;
-    --dot-error: #861213;
+    --dot-ok: #297a3a;
+    --dot-warn: #915b00;
+    --dot-error: #c4262e;
 
-    --btn-primary-bg: #2c4fbb;
+    --btn-primary-bg: #171717;
     --btn-primary-fg: #ffffff;
-    --btn-disabled-fg: #61697b;
+    --btn-disabled-fg: #666666;
 
-    --fill-grad: linear-gradient(90deg, #4e6f23, #1d767d);
-    --track: rgba(28, 35, 49, 0.1);
+    --track: rgba(0, 0, 0, 0.1);
 
-    --selection-bg: #ccd8f7;
-    --selection-fg: #1c2331;
-
-    --glow-dot: none;
-    --glow-fill: none;
-    --glow-hero: none;
-    --glow-text: none;
-    --glow-tab: none;
+    --selection-bg: #cfe5ff;
+    --selection-fg: #171717;
   }
-}
-
-/*
- * ===========================================================================
- * DEPRECATED ALIASES — do not use in new code.
- * ===========================================================================
- *
- * The design system used to be called Volt OS and its accent was a single neon yellow-green named
- * "volt". These names are kept, pointing at the roles that replaced them, because other branches
- * are in flight against them and would otherwise render unstyled on merge.
- *
- * The mapping is by MEANING, not by hue. "volt" meant two different things in the old system and
- * they have separated here: where it meant "this is alive" it is now --live; where it meant "this
- * is the brand / the main interactive colour" it is now --primary. The aliases below resolve to
- * --live, because that was volt's dominant sense (the glow, the enabled toggle, the running turn).
- * A rule that used --volt for brand emphasis will come out lime rather than blue and should be
- * moved to --primary by hand.
- *
- * REMOVAL PLAN: delete this block once no file outside it mentions these names. Check with:
- *     grep -rn -- 'var(--volt' entrypoints lib | grep -v tokens.css
- * They are intentionally not used anywhere in this repository's own CSS any more, and
- * test/contrast.test.ts asserts that, so the block can go as soon as the in-flight branches land.
- */
-:root,
-:root[data-theme='light'] {
-  --volt: var(--live);
-  --volt-bright: var(--live);
-  --volt-deep: var(--live-text);
-  --volt-a10: var(--live-tint);
-  --volt-a12: var(--live-tint);
-  --volt-a25: var(--live-tint);
-  --volt-a28: var(--live-edge);
 }

@@ -20,8 +20,8 @@
 // never to abandon the banner's hue, which is what carries the brand once the chroma is down. The
 // reason is recorded at the pairing.
 //
-// It also holds the structural invariants that are easy to break by hand: the day theme must be
-// glow-free, the two blocks day can be reached through must be identical, every colour token must
+// It also holds the structural invariants that are easy to break by hand: no glow, shadow or
+// gradient tokens, the two blocks day can be reached through must be identical, every colour token must
 // be restated for day, the shadows must stay hard-edged, the display face must stay confined to
 // the wordmark and the stat numbers, and — the one that is pure design, not arithmetic — the error
 // role must stay distinguishable from the accent by something other than hue.
@@ -477,68 +477,30 @@ for (const [themeName, theme] of THEMES) {
 // Structural invariants
 // ---------------------------------------------------------------------------
 
-test('only alive things glow: the day theme has no neon at all', () => {
-  for (const token of ['--glow-dot', '--glow-fill', '--glow-text', '--glow-tab', '--glow-hero']) {
-    assert.equal(light[token], 'none', `${token} must be none in the day theme`);
-  }
-});
-
-test('every glow the night theme does have is lime, because only alive things glow', () => {
-  // A glow in any other hue would mean something that is not alive is pretending to be.
-  for (const token of ['--glow-dot', '--glow-fill', '--glow-text']) {
-    const v = dark[token];
-    assert.ok(v !== undefined, `${token} should be defined for night`);
-    if (v === 'none') continue;
-    assert.match(
-      v,
-      /rgba\(174,\s*255,\s*36/,
-      `${token} must be the lime glow (rgba(174,255,36,...)), got ${v}`,
-    );
-  }
-});
-
-test('the offset shadows are hard-edged, and there are only two of them', () => {
-  // What depth this option has is the banner's kind: a solid offset block, zero blur. A blur
-  // radius here would be a different design system.
-  //
-  // The muting shows up as a COUNT, not just as a colour. --shadow-card is `none`, because in this
-  // option an ordinary panel is separated from the page by a luminance step and a 1px line rather
-  // than by a lift; only the primary button and the hero card are allowed an offset, and they take
-  // --shadow-raise / --shadow-press. That is the structural difference from option A, where every
-  // card carried a 4px ink block, so it is asserted rather than left to a comment.
+test('the system has no glow, no shadow and no gradient to inherit', () => {
+  // Vercel visual system: depth is spacing, weight and a hairline, never an effect. The tokens for
+  // glows and shadows were deleted outright, so nothing can quietly re-introduce them by name.
   for (const [name, theme] of THEMES) {
-    assert.equal(
-      resolve(theme, '--shadow-card'),
-      'none',
-      `${name}: --shadow-card must be none — an ordinary panel in this option does not lift`,
-    );
-    for (const token of ['--shadow-raise', '--shadow-press']) {
-      const v = resolve(theme, token);
-      // "2px 2px 0 rgba(...)" — the blur is the third whitespace-separated part.
-      const parts = v.split(/\s+/);
-      assert.ok(parts.length >= 4, `${name} ${token} should be "x y 0 <colour>", got ${v}`);
-      assert.equal(parts[2], '0', `${name} ${token} must have a zero blur radius, got ${v}`);
+    for (const token of Object.keys(theme)) {
+      assert.ok(
+        !/^--(glow|shadow|fill-grad)/.test(token),
+        `${name}: ${token} must not exist; the system has no glows, shadows or gradients`,
+      );
     }
   }
 });
 
 test('the error role stays distinct from the accent under colour-vision deficiency', () => {
-  // Hue cannot carry this on its own. Simulating protanopia, deuteranopia and tritanopia collapses
-  // the pink accent and any red toward the same olive, and under tritanopia they are within 1.1:1
-  // of each other. The system therefore separates them three ways — lightness, form and words —
-  // and this test holds the one of those three that is a number: the two roles must differ in
-  // relative luminance by enough that they are never confusable as a pair of flat blocks.
-  //
-  // If this fails, do NOT re-hue the accent or the error. Change their LIGHTNESS steps.
+  // The accent is a neutral emphasis tone now, so this is easy to hold, and it stays asserted: if
+  // someone gives the accent a hue again, error and accent must still differ in luminance by
+  // enough to survive colour-vision deficiency. Fix a failure by changing lightness, not hue.
   for (const [name, theme] of THEMES) {
     const accent = parseColor(resolve(theme, '--accent'));
     const error = parseColor(resolve(theme, '--error'));
     const ratio = contrast(accent, error);
     assert.ok(
       ratio >= 1.8,
-      `${name}: --accent and --error are only ${ratio.toFixed(2)}:1 apart in luminance. ` +
-        'They must differ by at least 1.8:1 so that the pair survives colour-vision deficiency, ' +
-        'where their hues converge.',
+      `${name}: --accent and --error are only ${ratio.toFixed(2)}:1 apart in luminance.`,
     );
   }
 });
@@ -546,125 +508,93 @@ test('the error role stays distinct from the accent under colour-vision deficien
 const SHEETS = [
   'entrypoints/sidepanel/styles.css',
   'entrypoints/sidepanel/activity.css',
+  'entrypoints/sidepanel/artifact.css',
+  'entrypoints/sidepanel/markdown.css',
   'entrypoints/sidepanel/modelpicker.css',
   'entrypoints/sidepanel/providers.css',
   'entrypoints/dashboard/dashboard.css',
+  'entrypoints/popup/mobile.css',
   'entrypoints/styleguide/styleguide.css',
 ];
 const REPO_ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-test('the pixel display face is confined to the wordmark and the stat numbers', () => {
-  // This is the typographic decision that separates option B from option A, and it is the one that
-  // would rot first, because reaching for --font-display is how you make a label look "branded".
-  //
-  // In option A the face set every tab, button, section label and heading. Here it sets the
-  // `usermods` wordmark and the four large stat numbers on the dashboard, and nothing else —
-  // everything that is read rather than recognised is the text face at --fw-label. So the rule is
-  // asserted by COUNT: each stylesheet may declare the display face only on the selectors listed
-  // here, and a new one has to be argued for by editing this list.
-  const allowed: Record<string, string[]> = {
-    // The wordmark in the side panel's top bar.
-    'entrypoints/sidepanel/styles.css': ['.wordmark'],
-    'entrypoints/sidepanel/activity.css': [],
-    // The dashboard header's wordmark, and the stat tile numbers.
-    'entrypoints/dashboard/dashboard.css': ['.dash-head h1', '.stat .n'],
-    // The style guide's own page title, which is the wordmark by another name.
-    'entrypoints/styleguide/styleguide.css': ['.sg-head h1'],
-  };
+/** A sheet with its comments removed, so a rule named in prose is never mistaken for a rule. */
+function sheetCode(rel: string): string {
+  return stripComments(fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8'));
+}
 
+test('no stylesheet uses an effect the Vercel system rejects', () => {
+  const banned: Array<[RegExp, string]> = [
+    [/text-transform:\s*uppercase/, 'uppercase text (labels are sentence case)'],
+    [/box-shadow:\s*(?!\s)(?!none|inset 0 0 0 1px)[^;]*(?:rgba?\(|var\(--)/, 'a decorative box-shadow'],
+    [/inset\s+[1-9]\d*px\s+0\s+0/, 'a coloured side rail'],
+    [/text-shadow:/, 'a text shadow'],
+    [/backdrop-filter:/, 'a glass effect'],
+    [/radial-gradient\(/, 'a radial gradient'],
+    [/font-family:\s*var\(--font-display\)/, 'the removed pixel display face'],
+    [/var\(--(glow|shadow)-/, 'a removed glow or shadow token'],
+  ];
   for (const rel of SHEETS) {
-    const sheet = fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
-    // Every rule block that declares the display face, with the selector text in front of it.
-    const uses = [...sheet.matchAll(/([^{}]*)\{[^{}]*font-family:\s*var\(--font-display\)/g)].map(
-      (m) => (m[1] ?? '').split(/\n\s*\n/).pop()?.replace(/\/\*[\s\S]*?\*\//g, '').trim() ?? '',
-    );
-    const expected = allowed[rel] ?? [];
-    assert.equal(
-      uses.length,
-      expected.length,
-      `${rel} declares the display face ${uses.length} time(s); this option allows ${expected.length} ` +
-        `(${expected.join(', ') || 'none'}). Found: ${uses.join(' | ')}`,
-    );
-    for (const sel of expected) {
-      assert.ok(
-        uses.some((u) => u.includes(sel)),
-        `${rel} should set the display face on ${sel}, but its display-face rules are: ${uses.join(' | ')}`,
-      );
+    const sheet = sheetCode(rel);
+    for (const [re, what] of banned) {
+      assert.ok(!re.test(sheet), `${rel} uses ${what}`);
+    }
+    // Tracking is allowed only on the pairing code, which is a row of separate characters.
+    const tracked = [...sheet.matchAll(/([^{}]*)\{[^{}]*letter-spacing:/g)].map((m) => (m[1] ?? '').trim());
+    for (const sel of tracked) {
+      assert.ok(/code/i.test(sel), `${rel}: ${sel || '(rule)'} sets letter-spacing; only the pairing code may`);
     }
   }
 });
 
-test('the display face is the bundled Jersey 10, and nothing asks it for a bold', () => {
-  assert.match(
-    dark['--font-display'] ?? '',
-    /Jersey 10/,
-    'the display face should be the bundled Jersey 10',
-  );
-
-  // Jersey 10 ships a single 400 weight. Asking for 700 makes the engine synthesise a bold by
-  // smearing the outline, which thickens the strokes into the counters and closes the capital C —
-  // the exact defect that got Pixelify Sans replaced. The face is heavy enough at 400.
-  //
-  // The check is scoped to the rules that actually use the face, because in THIS option the text
-  // face legitimately does carry weight: --fw-label is 600, and that is what replaced the pixel
-  // labels. A blanket "no font-weight: 700 anywhere" would have been the wrong rule here.
+test('Geist and Geist Mono are the only faces, and they are bundled', () => {
+  assert.match(dark['--font-ui'] ?? '', /^'Geist'/, 'the UI face must be Geist');
+  assert.match(dark['--font-mono'] ?? '', /^'Geist Mono'/, 'the code face must be Geist Mono');
+  const main = fs.readFileSync(path.join(REPO_ROOT, 'entrypoints/sidepanel/styles.css'), 'utf8');
+  assert.match(main, /@fontsource\/geist\/latin-400\.css/, 'Geist must be imported from the package, not a CDN');
+  assert.match(main, /@fontsource\/geist-mono\/latin-400\.css/, 'Geist Mono must be imported from the package');
   for (const rel of SHEETS) {
-    const sheet = fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
-    for (const m of sheet.matchAll(/\{([^{}]*font-family:\s*var\(--font-display\)[^{}]*)\}/g)) {
-      assert.ok(
-        !/font-weight:\s*(700|800|900|bold)\b/.test(m[1] ?? ''),
-        `${rel} asks the display face for a bold weight, but it has only a 400 — the engine would ` +
-          'synthesise it and close the C that this face was chosen for.',
-      );
-    }
+    const text = fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
+    assert.ok(!/https?:\/\/fonts\./.test(text), `${rel} loads a remote font`);
+    assert.ok(!/Jersey|Pixelify|IBM Plex/.test(sheetCode(rel)), `${rel} still names a removed face`);
   }
 });
 
-test('emphasis is carried by the text face at a real weight, not by the pixel face', () => {
-  // The other half of the same decision. Option A got its boldness from pixel type; this option
-  // gets it from the system stack at 600, so that weight is a token rather than a local choice —
-  // it is the interface's entire boldness budget and it should be changed in one place.
-  const w = dark['--fw-label'];
-  assert.ok(w !== undefined, '--fw-label should be defined: it is what replaced the pixel labels');
-  const n = parseInt(w, 10);
-  assert.ok(
-    n >= 600 && n <= 700,
-    `--fw-label is ${w}; emphasis needs to be a real semibold (600-700) to replace pixel type`,
-  );
-
-  // Body copy and code have floors, and they are floors because a muted palette leans harder on
-  // size and weight than a saturated one does.
-  assert.ok(parseInt(dark['--fs-body'] ?? '0', 10) >= 13, 'body copy must stay at least 13px');
+test('emphasis is weight, in two steps, and body copy stays readable', () => {
+  const label = parseInt(dark['--fw-label'] ?? '0', 10);
+  const heading = parseInt(dark['--fw-heading'] ?? '0', 10);
+  assert.ok(label === 500, `--fw-label is ${label}; labels are Geist medium`);
+  assert.ok(heading === 600, `--fw-heading is ${heading}; headings are Geist semibold`);
+  assert.ok(parseInt(dark['--fs-body'] ?? '0', 10) >= 14, 'body copy must stay at least 14px');
   assert.ok(parseInt(dark['--fs-meta'] ?? '0', 10) >= 12, 'code and metadata must stay at least 12px');
   assert.ok(parseInt(dark['--fs-micro'] ?? '0', 10) >= 12, 'the smallest label must stay at least 12px');
 });
 
-test('the brand identity colours are the banner’s own, unaltered', () => {
-  // These six are the identity. A contrast problem is fixed with a tonal step or a different
-  // surface, never by editing one of these.
-  const identity: Record<string, string> = {
-    '--brand-blue': '#1008c8',
-    '--brand-lime': '#aeff24',
-    '--brand-cyan': '#00e5f2',
-    '--brand-ink': '#030b16',
-    '--brand-pink': '#f343d3',
-    '--brand-yellow': '#fff345',
-  };
-  for (const [token, hex] of Object.entries(identity)) {
-    assert.equal(
-      dark[token]?.toLowerCase(),
-      hex,
-      `${token} must stay the banner's own value ${hex}`,
-    );
+test('the page is monochrome: only state, action and data tokens carry a hue', () => {
+  // Text, surfaces, borders, the primary and the accent are neutral in both themes. Colour lives
+  // in live, info, warn and error, which always arrive with a word or a shape.
+  const neutral = [
+    '--bg-app', '--surface-1', '--surface-2', '--surface-well',
+    '--text-1', '--text-2', '--text-3',
+    '--primary', '--primary-fill', '--primary-text', '--accent', '--accent-fill',
+    '--border-strong', '--border-control', '--border-card', '--border-hair',
+  ];
+  for (const [name, theme] of THEMES) {
+    for (const token of neutral) {
+      const [r, g, b] = parseColor(resolve(theme, token));
+      assert.ok(
+        Math.max(r, g, b) - Math.min(r, g, b) <= 2,
+        `${name}: ${token} (${resolve(theme, token)}) has a hue; the system is monochrome`,
+      );
+    }
   }
 });
 
 test('both routes into the day theme declare identical values', () => {
   // CSS cannot share a declaration block between a plain selector and a media query, so the day
   // values are written twice: once for an explicit data-theme="light", once under
-  // prefers-color-scheme for Theme: System. A change made to one and not the other would give a
-  // user a different palette depending on how they arrived at day, which is exactly the kind of
-  // drift nobody notices by eye.
+  // prefers-color-scheme for Theme: System. Drift would give a user a different palette depending
+  // on how they arrived at day.
   const mq = css.indexOf('@media (prefers-color-scheme: light)');
   assert.notEqual(mq, -1, 'the prefers-color-scheme block is missing');
   const system = block(':root:not([data-theme])');
@@ -679,39 +609,7 @@ test('the day theme restates every token the night theme would otherwise leak', 
   // A token left out of the day block inherits the night value. That is correct for the structural
   // ones (type, radii, spacing) and a bug for anything that carries colour.
   const COLOUR =
-    /^--(bg|surface|border-card|border-strong|border-hair|text|primary|live|accent|info|warn|error|dot|btn|focus|fill|track|selection|shadow|glow)/;
+    /^--(bg|surface|border-card|border-strong|border-hair|text|primary|live|accent|info|warn|error|dot|btn|focus|track|selection)/;
   const missing = Object.keys(dark).filter((k) => COLOUR.test(k) && !(k in light));
   assert.deepEqual(missing, [], `these colour tokens are not restated for day: ${missing.join(', ')}`);
-});
-
-test('the deprecated Volt aliases resolve, and nothing in the repo still uses them', () => {
-  // They are kept so that branches in flight do not render unstyled on merge. They are not used by
-  // this repository's own CSS any more, and this test is what stops one creeping back in.
-  const aliases = ['--volt', '--volt-bright', '--volt-deep', '--volt-a10', '--volt-a12', '--volt-a25', '--volt-a28'];
-  const block = css.slice(css.indexOf('DEPRECATED ALIASES'));
-  for (const a of aliases) {
-    assert.ok(block.includes(`${a}:`), `${a} should still be declared in the alias block`);
-  }
-
-  const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-  const offenders: string[] = [];
-  const walk = (dir: string) => {
-    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-      const p = path.join(dir, e.name);
-      if (e.isDirectory()) {
-        if (e.name === 'node_modules' || e.name === '.output' || e.name === '.wxt') continue;
-        walk(p);
-      } else if (/\.(css|tsx?|mjs)$/.test(e.name) && p !== TOKENS) {
-        const text = fs.readFileSync(p, 'utf8');
-        if (/var\(--volt/.test(text)) offenders.push(path.relative(root, p));
-      }
-    }
-  };
-  walk(path.join(root, 'entrypoints'));
-  walk(path.join(root, 'lib'));
-  assert.deepEqual(
-    offenders,
-    [],
-    `these files still use a deprecated --volt alias and should move to the role tokens: ${offenders.join(', ')}`,
-  );
 });

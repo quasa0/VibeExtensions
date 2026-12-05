@@ -336,7 +336,7 @@ const XAI_ISSUER = 'https://auth.x.ai';
 const XAI_CLIENT_ID = 'b1a00492-073a-47ea-816f-4c329264a828';
 const XAI_SCOPE = 'openid profile email offline_access grok-cli:access api:access conversations:read conversations:write';
 /** The proxy admits a set of client versions; this label must stay within it. */
-export const XAI_CLIENT_VERSION = '0.2.101';
+export const XAI_CLIENT_VERSION = '1.0.13';
 export const XAI_PROXY_BASE = 'https://cli-chat-proxy.grok.com/v1';
 
 const xaiAuthHeaders = {

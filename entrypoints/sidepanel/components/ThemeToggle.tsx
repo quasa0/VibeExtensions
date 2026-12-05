@@ -89,7 +89,7 @@ export function ThemeToggle({ row = false }: { /** Draw it as a row of a compact
       type="button"
       className="theme-toggle"
       onClick={() => void cycle()}
-      title={`Theme: ${THEME_LABEL[theme]} — click for ${THEME_LABEL[nextTheme(theme)]}`}
+      title={`Theme: ${THEME_LABEL[theme]}, click for ${THEME_LABEL[nextTheme(theme)]}`}
       aria-label={`Theme: ${THEME_LABEL[theme]}. Click for ${THEME_LABEL[nextTheme(theme)]}.`}
       data-theme-choice={theme}
     >

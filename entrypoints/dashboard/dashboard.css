@@ -44,35 +44,18 @@
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
-  margin-bottom: 14px;
-  background: var(--surface-1);
-  border: var(--border-width) solid var(--border-strong);
-  border-radius: var(--r-card);
-  padding: 14px 16px;
+  margin-bottom: 24px;
 }
 .dash-head h1 {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-family: var(--font-display);
-  font-size: var(--fs-wordmark);
+  font-family: var(--font-ui);
+  font-size: var(--fs-title);
   margin: 0;
-  font-weight: 400;
-  letter-spacing: 0.02em;
+  font-weight: var(--fw-heading);
   text-transform: lowercase;
-  color: var(--primary-text);
-  /*
-   * NO text-shadow, which is a change from option A and was made by looking at the capture.
-   *
-   * A 1px offset behind Jersey 10 at this size does not read as the banner's hard shadow; it reads
-   * as chromatic fringing, because a one-pixel colour edge on a pixel face is exactly what a
-   * mis-converged display looks like. Option A could carry it because everything around it was
-   * also hard-edged and saturated, so the offset was clearly a device. Here it has no company and
-   * it just looks broken — worse in day, where pink on white fringes hardest.
-   *
-   * The wordmark is identified by its FACE, which nothing else in the interface uses. That is
-   * enough, and it is cleaner.
-   */
+  color: var(--text-1);
 }
 .dash-head .sub {
   color: var(--text-2);
@@ -80,7 +63,7 @@
 }
 
 /*
- * Section tabs. The active one is a solid primary block with a white label — the same treatment
+ * Section tabs. The active one takes a raised surface and full-strength text, the same treatment
  * the panel's tab bar uses, so "which section am I on" is answered the same way on both surfaces.
  */
 .dash-tabs {
@@ -99,25 +82,22 @@
   font-family: var(--font-ui);
   font-size: 12px;
   font-weight: var(--fw-label);
-  letter-spacing: var(--lbl-tracking);
-  text-transform: uppercase;
   cursor: pointer;
 }
 .dash-tabs button:hover {
   color: var(--text-1);
 }
 .dash-tabs button.active {
-  color: var(--primary-on-fill);
-  background: var(--primary-fill);
+  color: var(--text-1);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--border-card);
 }
 
-/* ---------- section labels: semibold text face, uppercase, tracked ---------- */
+/* ---------- section labels: sentence case, medium weight ---------- */
 
 .dash-label {
   font-family: var(--font-ui);
   font-size: var(--fs-label);
-  text-transform: uppercase;
-  letter-spacing: var(--lbl-tracking);
   color: var(--text-2);
   margin: 0 0 6px;
   font-weight: var(--fw-label);
@@ -128,28 +108,18 @@
 .overview {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 10px;
-  margin-bottom: 16px;
+  gap: 16px 24px;
+  margin-bottom: 20px;
 }
 .stat {
-  background: var(--surface-1);
-  border: var(--border-width) solid var(--border-strong);
-  border-radius: var(--r-card);
-  padding: 12px 14px;
+  padding: 0;
 }
-/*
- * The number is the point of a stat tile, and it is the second of the display face's two jobs. At
- * 26px it is large enough that the pixel grid reads as a deliberate mark rather than as a font
- * that failed to load, which is the whole test for using it at all.
- *
- * It is --text-1, not lime. In option A every stat number was lime; here lime means "alive", and
- * a count of archived chats is not alive.
- */
+/* The number is the point of a stat, so it takes the scale and the tabular figures. */
 .stat .n {
   font-size: var(--fs-stat);
   font-variant-numeric: tabular-nums;
-  font-family: var(--font-display);
-  font-weight: 400;
+  font-family: var(--font-ui);
+  font-weight: var(--fw-heading);
   line-height: 1.1;
   color: var(--text-1);
 }
@@ -157,24 +127,19 @@
   font-family: var(--font-ui);
   font-size: var(--fs-label);
   font-weight: var(--fw-label);
-  text-transform: uppercase;
-  letter-spacing: var(--lbl-tracking);
   color: var(--text-2);
   margin-top: 4px;
 }
 
-/* A full-width card under the stats: userScripts status, provider, model. */
+/* One line under the stats: userScripts status, provider, model. Text, not a box. */
 .overview-notes {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 20px;
   align-items: center;
-  background: var(--surface-1);
-  border: var(--border-width) solid var(--border-strong);
-  border-radius: var(--r-card);
-  padding: 10px 14px;
-  margin-bottom: 18px;
-  font-size: 12px;
+  margin-bottom: 20px;
+  font-size: var(--fs-meta);
+  color: var(--text-2);
 }
 .overview-notes .sep {
   color: var(--text-3);
@@ -275,7 +240,7 @@
   color: var(--text-2);
 }
 .hostgroup-head .count {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-3);
 }
 
@@ -314,7 +279,6 @@
 .rowcard.dimmed {
   background: var(--surface-well);
   border-color: var(--border-hair);
-  box-shadow: none;
 }
 .rowcard.dimmed .title {
   color: var(--text-2);
@@ -327,7 +291,7 @@
   white-space: nowrap;
 }
 .rowcard .meta {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-3);
   margin-top: 3px;
   display: flex;
@@ -359,7 +323,6 @@
   border-radius: 4px;
   border: var(--border-width) solid var(--border-strong);
   background: var(--surface-well);
-  box-shadow: none;
   position: relative;
   cursor: pointer;
   flex: none;
@@ -419,8 +382,6 @@ button.pill {
   font-family: var(--font-ui);
   font-size: var(--fs-label);
   font-weight: var(--fw-label);
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
   border: var(--border-width) solid var(--border-hair);
   background: transparent;
   color: var(--text-2);
@@ -464,19 +425,13 @@ button.pill.primary:disabled {
   color: var(--btn-disabled-fg);
   background: var(--surface-well);
   border-color: var(--border-hair);
-  box-shadow: none;
 }
 
 .badge {
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  border: var(--border-width) solid var(--border-strong);
-  border-radius: var(--r-pill);
-  padding: 1px 7px;
+  font-size: var(--fs-meta);
   color: var(--text-3);
 }
-.badge.warn { color: var(--warn-text); border-color: var(--warn-text); }
+.badge.warn { color: var(--warn-text); }
 
 /* Inline rename: an input that sits exactly where the title was. */
 .rename-input {
@@ -504,7 +459,7 @@ button.pill.primary:disabled {
   font-weight: 600;
 }
 .detail .detail-meta {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-3);
   margin-bottom: 12px;
   word-break: break-word;
@@ -561,7 +516,7 @@ button.pill.primary:disabled {
   padding: 0 2px;
 }
 .preview .prev-note {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-3);
   text-align: center;
 }
@@ -608,7 +563,6 @@ button.pill.primary:disabled {
  */
 .preview .prev-artifact {
   border: var(--border-width) solid var(--border-strong);
-  border-left: 3px solid var(--primary-fill);
   border-radius: var(--r-field);
   padding: 10px 12px;
   display: flex;
@@ -699,9 +653,7 @@ button.pill.primary:disabled {
 }
 .kv dt {
   color: var(--text-3);
-  text-transform: uppercase;
-  font-size: 10px;
-  letter-spacing: 0.06em;
+  font-size: 12px;
   padding-top: 2px;
 }
 .kv dd { margin: 0; word-break: break-word; }

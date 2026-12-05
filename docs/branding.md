@@ -1,4 +1,12 @@
-# usermods branding — BBS Underground
+# usermods branding
+
+> **Superseded for the interface on 2026-12-05.** The UI now follows the Vercel visual system
+> (https://vercel.com/design.md): monochrome, Geist, no effects. See `AGENTS.md` and
+> `entrypoints/sidepanel/tokens.css`. The sections below still describe the icon, the banner and
+> the store artwork, which are unchanged. Their palette and pixel style no longer apply to the
+> interface.
+
+# BBS Underground (icon and banner artwork)
 
 ## Canonical decision
 

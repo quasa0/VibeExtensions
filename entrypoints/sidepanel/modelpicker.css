@@ -131,7 +131,7 @@
   padding: 1px 5px;
   border-radius: var(--r-pill);
   background: var(--surface-well);
-  font: 400 11px / 14px var(--font-mono);
+  font: 400 12px / 14px var(--font-mono);
   color: var(--text-3);
   white-space: nowrap;
 }
@@ -227,8 +227,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font: var(--fw-label) var(--fs-label) / 1.4 var(--font-ui);
-  text-transform: uppercase;
-  letter-spacing: var(--lbl-tracking);
   color: var(--text-2);
 }
 
@@ -249,19 +247,20 @@
 }
 
 /*
- * The active option — where ↑/↓ is — is marked by a rail as well as a surface. The surface alone
- * would not do: in the day theme the raised surface and the panel are the same white, and a state
- * may not rest on colour alone in either.
+ * The active option, where up and down arrows are, is marked by an outline as well as a surface.
+ * The surface alone would not do: in the day theme the raised surface and the panel are nearly the
+ * same white, and a state may not rest on colour alone in either.
  */
 .model-option.active {
   background: var(--surface-well);
-  box-shadow: inset 2px 0 0 var(--primary);
+  outline: 1px solid var(--border-strong);
+  outline-offset: -1px;
 }
 
 .model-check {
   flex: none;
   width: 12px;
-  font-size: 9px;
+  font-size: 12px;
   color: var(--live-text);
 }
 
