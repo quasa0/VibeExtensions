@@ -86,8 +86,8 @@ test('the step count is hidden on the first iteration and shown after it', () =>
   assert.ok(line({ iteration: 2, detail: 'continuing' })!.includes('step 2'));
 });
 
-test('queued messages are counted on the line', () => {
-  assert.equal(line({ detail: 'waiting for model', elapsed: 5_000, queued: 2 }), 'waiting for model · 5s · 2 queued');
+test('nothing on the line speaks of a queue: a message steers the run', () => {
+  assert.equal(line({ detail: 'waiting for model', elapsed: 5_000, queued: 2 }), 'waiting for model · 5s');
 });
 
 test('a queue of zero says nothing', () => {
@@ -157,7 +157,7 @@ test('a tool can stall too, and says the same thing', () => {
 
 test('the stall line still carries the step count and queue, so nothing is lost', () => {
   const a = activityFor(state({ sinceLastEvent: STALL_MS, iteration: 4, queued: 1 }))!;
-  assert.deepEqual(a.segments, ['step 4', '1 queued']);
+  assert.deepEqual(a.segments, ['step 4']);
 });
 
 // ---------- a dead port ----------

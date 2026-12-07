@@ -1,0 +1,693 @@
+/*
+ * The panel's chrome, after T3 Code: one slim header, a transcript that is only conversation, and
+ * one rounded composer with everything about the next message inside it. Loaded after styles.css
+ * and the component sheets, and scoped to the panel and non-compact composer, so the phone popup
+ * keeps its own layout.
+ */
+
+/* ---------- header: one row ---------- */
+
+.app[data-surface='panel'] .tabs {
+  position: relative;
+  z-index: 15;
+  gap: var(--sp-2);
+  min-height: 44px;
+  padding: 0 var(--sp-2);
+  background: var(--bg-app);
+  border-bottom: 1px solid var(--border-hair);
+}
+
+.chat-slot {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
+}
+
+.chat-slot .chatbar {
+  min-width: 0;
+  padding: 0;
+  gap: 2px;
+  background: none;
+  border: 0;
+}
+
+.chat-slot .chatbar select {
+  flex: 0 1 auto;
+  field-sizing: content;
+  appearance: none;
+  min-width: 72px;
+  max-width: 230px;
+  height: 30px;
+  padding: 0 var(--sp-2);
+  background: none;
+  border: 0;
+  border-radius: var(--r-field);
+  font: var(--fw-label) var(--fs-label) / 1 var(--font-ui);
+  text-overflow: ellipsis;
+}
+
+.chat-slot .chatbar select:hover {
+  background: var(--surface-2);
+}
+
+.chat-slot .chatbar input.rename {
+  height: 30px;
+}
+
+.app[data-surface='panel'] .tabs .status {
+  font-family: var(--font-ui);
+  font-size: var(--fs-meta);
+  color: var(--text-3);
+}
+
+.header-title {
+  margin: 0;
+  font: var(--fw-heading) var(--fs-body) / 1 var(--font-ui);
+}
+
+.app[data-surface='panel'] .tabs .icon-btn {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-field);
+  background: none;
+  color: var(--text-2);
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease, transform 120ms ease;
+}
+
+.app[data-surface='panel'] .tabs .icon-btn:hover,
+.app[data-surface='panel'] .tabs .icon-btn[aria-expanded='true'] {
+  background: var(--surface-2);
+  color: var(--text-1);
+}
+
+.app[data-surface='panel'] .tabs .icon-btn:active {
+  transform: scale(0.94);
+}
+
+.app[data-surface='panel'] .tabs .icon-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.icon-btn .tab-badge {
+  position: absolute;
+  top: 0;
+  right: -2px;
+}
+
+/* ---------- header menu ---------- */
+
+.header-menu {
+  position: relative;
+  display: inline-flex;
+}
+
+.header-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  width: 216px;
+  padding: var(--sp-1);
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-well);
+  border: 1px solid var(--border-card);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-pop);
+  transform-origin: top right;
+  opacity: 0;
+  transform: scale(0.97);
+  visibility: hidden;
+  transition: opacity 140ms var(--ease-out), transform 140ms var(--ease-out), visibility 0s 140ms;
+}
+
+.header-pop[data-open] {
+  opacity: 1;
+  transform: none;
+  visibility: visible;
+  transition: opacity 140ms var(--ease-out), transform 140ms var(--ease-out);
+}
+
+.header-pop .chatbar {
+  container: none;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 0 0 var(--sp-1);
+  margin-bottom: var(--sp-1);
+  background: none;
+  border-bottom: 1px solid var(--border-card);
+}
+
+.header-pop .chatbar:empty {
+  display: none;
+}
+
+.app[data-surface='panel'] .header-pop button.menu-row,
+.app[data-surface='panel'] .header-pop .theme-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--sp-2);
+  width: 100%;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 var(--sp-2);
+  border: 0;
+  border-radius: var(--r-field);
+  background: none;
+  color: var(--text-1);
+  font: 400 var(--fs-label) / 1 var(--font-ui);
+  opacity: 1;
+  cursor: pointer;
+}
+
+.app[data-surface='panel'] .header-pop button.menu-row:hover:not(:disabled),
+.app[data-surface='panel'] .header-pop .theme-toggle:hover {
+  background: var(--surface-2);
+}
+
+.app[data-surface='panel'] .header-pop button.menu-row:disabled {
+  color: var(--btn-disabled-fg);
+  cursor: default;
+}
+
+.app[data-surface='panel'] .header-pop button.menu-row.danger {
+  color: var(--error-text);
+}
+
+.header-pop .theme-toggle::after {
+  content: 'Theme: ' attr(data-theme-name);
+}
+
+.header-pop .theme-toggle span {
+  width: 16px;
+  text-align: center;
+}
+
+/* ---------- transcript ---------- */
+
+.messages {
+  background: var(--bg-app);
+  padding: var(--sp-4) var(--sp-4) var(--sp-3);
+  gap: var(--sp-3);
+}
+
+.msg.user {
+  max-width: 85%;
+  padding: 9px 14px;
+  background: var(--surface-2);
+  border: 0;
+  border-radius: 18px;
+}
+
+.msg.assistant {
+  padding: 0;
+  line-height: 1.65;
+}
+
+/* Tool calls are a quiet work log: one line each, no rail, tight together. */
+.messages .tool {
+  border: 0;
+  padding: 0;
+  color: var(--text-3);
+}
+
+.messages .tool + .tool {
+  margin-top: -6px;
+}
+
+.messages .tool summary {
+  grid-template-columns: 7px minmax(0, 1fr);
+  align-items: center;
+  white-space: nowrap;
+  overflow: hidden;
+  line-height: 20px;
+}
+
+.messages .tool summary > :not(.dot) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.messages .tool summary .dot {
+  width: 5px;
+  height: 5px;
+  margin: 0;
+  align-self: center;
+}
+
+.messages .tool[open] summary {
+  white-space: normal;
+  color: var(--text-2);
+}
+
+.messages .card.hero {
+  gap: var(--sp-2);
+  padding: 14px;
+  background: var(--surface-well);
+  border-color: var(--border-card);
+}
+
+.messages .card h4 {
+  margin: 2px 0 0;
+  font-weight: var(--fw-heading);
+}
+
+.messages .card .label {
+  font-size: var(--fs-meta);
+  color: var(--text-3);
+}
+
+.messages .card .chip {
+  font-size: var(--fs-meta);
+}
+
+.messages .empty {
+  margin: auto;
+  max-width: 280px;
+  text-align: center;
+  font-size: var(--fs-title);
+  line-height: 1.5;
+}
+
+.messages .empty .muted {
+  display: block;
+  margin-top: var(--sp-2);
+  font-size: var(--fs-label);
+}
+
+/* ---------- working indicator ---------- */
+
+.activity {
+  background: var(--bg-app);
+  border: 0;
+  padding: 2px var(--sp-4) var(--sp-2);
+  color: var(--text-3);
+}
+
+.activity .dot {
+  width: 5px;
+  height: 5px;
+  animation: working 1.4s ease-in-out infinite;
+}
+
+.activity.warn .dot,
+.activity.error .dot {
+  animation: none;
+}
+
+@keyframes working {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.activity-thinking {
+  background: var(--bg-app);
+  border: 0;
+}
+
+/* ---------- composer ---------- */
+
+.composer:not(.compact) {
+  position: relative;
+  border: 0;
+  background: var(--bg-app);
+  padding: 0 var(--sp-3) var(--sp-3);
+}
+
+.composer-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-2);
+  background: var(--surface-well);
+  border: 1px solid var(--border-card);
+  border-radius: 20px;
+  box-shadow: var(--shadow-composer);
+  transition: border-color 150ms ease;
+}
+
+.composer-box:focus-within {
+  border-color: var(--border-strong);
+}
+
+.composer:not(.compact) .composer-box textarea {
+  flex: none;
+  width: 100%;
+  min-height: 36px;
+  padding: 8px;
+  background: none;
+  border: 0;
+  line-height: 20px;
+}
+
+.composer:not(.compact) .composer-box textarea:focus-visible {
+  outline: none;
+}
+
+.composer:not(.compact) .composer-row {
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+.composer-spacer {
+  flex: 1;
+}
+
+.composer:not(.compact) .cbtn {
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  min-height: 32px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--text-2);
+  transition: background-color 120ms ease, color 120ms ease, opacity 120ms ease, transform 120ms ease;
+}
+
+.composer:not(.compact) .cbtn:hover:not(:disabled),
+.composer:not(.compact) .cbtn[aria-expanded='true'] {
+  background: var(--surface-2);
+  color: var(--text-1);
+  box-shadow: none;
+}
+
+.composer:not(.compact) .cbtn:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.composer:not(.compact) .cbtn:disabled {
+  background: none;
+  border: 0;
+}
+
+.composer:not(.compact) .cbtn.send,
+.composer:not(.compact) .cbtn.send:hover:not(:disabled) {
+  width: 32px;
+  padding: 0;
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
+}
+
+.composer:not(.compact) .cbtn.send:hover:not(:disabled) {
+  background: var(--primary-fill-hover);
+}
+
+.composer:not(.compact) .cbtn.send.stop,
+.composer:not(.compact) .cbtn.send.stop:hover:not(:disabled) {
+  background: var(--text-1);
+  color: var(--bg-app);
+}
+
+.composer:not(.compact) .cbtn.send:disabled {
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
+  opacity: 0.35;
+}
+
+.composer:not(.compact) .cbtn-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* The model, inside the composer: a ghost button whose list opens upward. */
+.composer-row .model-line {
+  position: static;
+  min-width: 0;
+}
+
+.composer-row .model-button {
+  border: 0;
+  height: 32px;
+  border-radius: 999px;
+  color: var(--text-2);
+}
+
+.composer-row .model-button:hover,
+.composer-row .model-button[aria-expanded='true'] {
+  background: var(--surface-2);
+  color: var(--text-1);
+}
+
+.composer-row .model-provider {
+  display: none;
+}
+
+.composer-row .model-pop {
+  top: auto;
+  bottom: calc(100% - 4px);
+  left: var(--sp-3);
+  right: var(--sp-3);
+  margin: 0;
+  max-height: min(60dvh, 460px);
+  background: var(--surface-well);
+  border-color: var(--border-card);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-pop);
+}
+
+.composer .menu {
+  background: var(--surface-well);
+  border-color: var(--border-card);
+  box-shadow: var(--shadow-pop);
+}
+
+.composer .menu-item:hover:not(:disabled),
+.composer .menu-item:focus-visible {
+  background: var(--surface-2);
+}
+
+/* ---------- the draft: one line tucked onto the composer ---------- */
+
+.chat > .artifact {
+  margin: 0 var(--sp-4);
+  background: var(--surface-1);
+  border: 1px solid var(--border-card);
+  border-bottom: 0;
+  border-radius: 14px 14px 0 0;
+}
+
+.chat > .artifact .artifact-bar {
+  padding: 4px 6px 4px var(--sp-3);
+  min-height: 36px;
+}
+
+.chat > .artifact .artifact-actions {
+  gap: 2px;
+}
+
+.chat > .artifact .artifact-actions button.btn {
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--text-2);
+}
+
+.chat > .artifact .artifact-actions button.btn:hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--text-1);
+}
+
+.chat > .artifact .artifact-actions button.btn.primary {
+  background: var(--text-1);
+  color: var(--bg-app);
+}
+
+.chat > .artifact .artifact-editing {
+  padding: 0 var(--sp-3) 6px;
+  border: 0;
+  color: var(--text-3);
+}
+
+/* ---------- softer controls everywhere else, as T3 draws them ---------- */
+
+button.btn {
+  border-color: var(--border-card);
+  border-radius: 999px;
+  background: none;
+  transition: background-color 120ms ease, border-color 120ms ease, transform 120ms ease;
+}
+
+button.btn:hover:not(:disabled) {
+  background: var(--surface-2);
+  border-color: var(--border-card);
+}
+
+button.btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+button.btn.primary,
+button.btn.primary:hover:not(:disabled) {
+  border-color: transparent;
+}
+
+button.btn.primary {
+  background: var(--btn-primary-bg);
+}
+
+button.btn.primary:hover:not(:disabled) {
+  background: var(--primary-fill-hover);
+}
+
+button.btn.primary:disabled {
+  background: var(--surface-2);
+}
+
+button.btn.danger {
+  border-color: transparent;
+}
+
+.view,
+.view.view-form {
+  background: var(--bg-app);
+}
+
+.view .card {
+  background: var(--surface-1);
+  border-color: var(--border-hair);
+}
+
+.view input:not([type='checkbox']):not([type='radio']),
+.view select,
+.view textarea {
+  border-color: var(--border-card);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .header-pop {
+    transform: none;
+  }
+  .activity .dot {
+    animation: none;
+  }
+}
+
+/* ---------- fixes that must win over the component sheets ---------- */
+
+/* A size container has no intrinsic width, which let the site name print over the title. */
+.chat-slot .chatbar {
+  container-type: normal;
+}
+
+/* One row, whatever the width: the name gives way, the buttons do not. */
+.chat > .artifact .artifact-bar {
+  flex-wrap: nowrap;
+}
+
+.chat > .artifact .artifact-ident {
+  flex: 1 1 0;
+}
+
+.chat > .artifact .artifact-editing {
+  font-size: var(--fs-meta);
+}
+
+.chat > .artifact .artifact-editing-label,
+.chat > .artifact .artifact-editing-name {
+  color: var(--text-3);
+  font-weight: 400;
+}
+
+.chat > .artifact .artifact-editing button.linklike {
+  color: var(--text-2);
+}
+
+/* With a draft on screen its buttons are the only ones: the card in the transcript just records. */
+.chat:has(> .artifact) .card.hero > .row:last-child {
+  display: none;
+}
+
+.composer:not(.compact) .cbtn.send:disabled {
+  background: var(--surface-2);
+  color: var(--text-3);
+  opacity: 1;
+}
+
+/* Mods: tighter rows. */
+.view .card {
+  gap: var(--sp-2);
+  padding: var(--sp-3) 14px;
+}
+
+.view .card button.btn {
+  padding: 6px 12px;
+}
+
+.view .card .chip {
+  font-size: var(--fs-meta);
+}
+
+.chat > .artifact .artifact-actions {
+  flex: none;
+  width: auto;
+  margin: 0;
+  padding: 0;
+}
+
+.chat > .artifact .artifact-name {
+  flex: 0 1 auto;
+}
+
+/* Narrow, the usual panel: the name, its version and three small controls. Wider, the words return. */
+@container artifact (max-width: 460px) {
+  .chat > .artifact .artifact-kind,
+  .chat > .artifact .sep-name,
+  .chat > .artifact .artifact-size,
+  .chat > .artifact .sep-size,
+  .chat > .artifact .artifact-export-word {
+    display: none;
+  }
+
+  .chat > .artifact .artifact-export-glyph {
+    display: inline;
+  }
+
+  .chat > .artifact .artifact-bar {
+    padding-left: var(--sp-2);
+    gap: var(--sp-1);
+  }
+
+  .chat > .artifact .artifact-ident {
+    gap: var(--sp-1);
+  }
+
+  .chat > .artifact .artifact-actions button.btn {
+    padding: 0 9px;
+  }
+}
+
+/* The old bar never shrank; in the header it must, or its new-chat button lands on the site name. */
+.chat-slot .chatbar {
+  flex: 0 1 auto;
+}
+
+/* activity.css loads with its component, after this file, so these need the extra class. */
+.chat > .activity,
+.chat > .activity-thinking {
+  background: var(--bg-app);
+  border: 0;
+}
+
+.chat > .activity {
+  padding: 2px var(--sp-4) var(--sp-2);
+  color: var(--text-3);
+}

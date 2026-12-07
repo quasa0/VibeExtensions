@@ -15,12 +15,6 @@
    which is how a reply reads the same in the transcript and in a stored chat's preview. */
 @import './markdown.css';
 
-/* Bundled locally: an extension must never fetch a font from a remote origin. */
-@import '@fontsource/geist/latin-400.css';
-@import '@fontsource/geist/latin-500.css';
-@import '@fontsource/geist/latin-600.css';
-@import '@fontsource/geist-mono/latin-400.css';
-@import '@fontsource/geist-mono/latin-500.css';
 
 * {
   box-sizing: border-box;

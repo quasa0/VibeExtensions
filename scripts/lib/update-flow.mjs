@@ -148,7 +148,8 @@ export async function updatesFlow({ launch, openPanel, openSite, log, controlBas
     await review2.close();
 
     // 7. The setting exists and is on by default; there is no auto-install option at all.
-    await panel.locator('.tabs button[data-view="settings"], .tabs [aria-label="Settings"]').first().click();
+    await panel.locator('[data-action="more"]').click();
+    await panel.locator('.tabs button[data-view="settings"]').click();
     const toggle = panel.locator('[data-testid="setting-check-updates"]');
     await toggle.waitFor({ timeout: 5000 });
     if (!(await toggle.isChecked())) fail('update checks are not on by default');

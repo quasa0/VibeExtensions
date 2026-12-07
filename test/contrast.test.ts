@@ -477,15 +477,12 @@ for (const [themeName, theme] of THEMES) {
 // Structural invariants
 // ---------------------------------------------------------------------------
 
-test('the system has no glow, no shadow and no gradient to inherit', () => {
-  // Vercel visual system: depth is spacing, weight and a hairline, never an effect. The tokens for
-  // glows and shadows were deleted outright, so nothing can quietly re-introduce them by name.
+test('depth is two named shadows, and there are no glows or gradients', () => {
+  // As in T3 Code: a hairline shadow under the composer and a soft one under popovers. Nothing else.
   for (const [name, theme] of THEMES) {
     for (const token of Object.keys(theme)) {
-      assert.ok(
-        !/^--(glow|shadow|fill-grad)/.test(token),
-        `${name}: ${token} must not exist; the system has no glows, shadows or gradients`,
-      );
+      assert.ok(!/^--(glow|fill-grad)/.test(token), `${name}: ${token} must not exist`);
+      assert.ok(!token.startsWith('--shadow') || token === '--shadow-pop' || token === '--shadow-composer', `${name}: ${token} is a third shadow`);
     }
   }
 });
@@ -507,6 +504,7 @@ test('the error role stays distinct from the accent under colour-vision deficien
 
 const SHEETS = [
   'entrypoints/sidepanel/styles.css',
+  'entrypoints/sidepanel/shell.css',
   'entrypoints/sidepanel/activity.css',
   'entrypoints/sidepanel/artifact.css',
   'entrypoints/sidepanel/markdown.css',
@@ -526,13 +524,13 @@ function sheetCode(rel: string): string {
 test('no stylesheet uses an effect the Vercel system rejects', () => {
   const banned: Array<[RegExp, string]> = [
     [/text-transform:\s*uppercase/, 'uppercase text (labels are sentence case)'],
-    [/box-shadow:\s*(?!\s)(?!none|inset 0 0 0 1px)[^;]*(?:rgba?\(|var\(--)/, 'a decorative box-shadow'],
+    [/box-shadow:\s*(?!\s)(?!none|inset 0 0 0 1px|var\(--shadow-(?:pop|composer)\))[^;]*(?:rgba?\(|var\(--)/, 'a decorative box-shadow'],
     [/inset\s+[1-9]\d*px\s+0\s+0/, 'a coloured side rail'],
     [/text-shadow:/, 'a text shadow'],
     [/backdrop-filter:/, 'a glass effect'],
     [/radial-gradient\(/, 'a radial gradient'],
     [/font-family:\s*var\(--font-display\)/, 'the removed pixel display face'],
-    [/var\(--(glow|shadow)-/, 'a removed glow or shadow token'],
+    [/var\(--(glow-|shadow-(?!pop\)|composer\)))/, 'a removed glow or shadow token'],
   ];
   for (const rel of SHEETS) {
     const sheet = sheetCode(rel);
@@ -547,12 +545,9 @@ test('no stylesheet uses an effect the Vercel system rejects', () => {
   }
 });
 
-test('Geist and Geist Mono are the only faces, and they are bundled', () => {
-  assert.match(dark['--font-ui'] ?? '', /^'Geist'/, 'the UI face must be Geist');
-  assert.match(dark['--font-mono'] ?? '', /^'Geist Mono'/, 'the code face must be Geist Mono');
-  const main = fs.readFileSync(path.join(REPO_ROOT, 'entrypoints/sidepanel/styles.css'), 'utf8');
-  assert.match(main, /@fontsource\/geist\/latin-400\.css/, 'Geist must be imported from the package, not a CDN');
-  assert.match(main, /@fontsource\/geist-mono\/latin-400\.css/, 'Geist Mono must be imported from the package');
+test('the system face is used, and nothing is fetched from a font host', () => {
+  assert.match(dark['--font-ui'] ?? '', /^-apple-system/, 'the UI face is the system face, as in T3 Code');
+  assert.match(dark['--font-mono'] ?? '', /^ui-monospace/);
   for (const rel of SHEETS) {
     const text = fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
     assert.ok(!/https?:\/\/fonts\./.test(text), `${rel} loads a remote font`);
@@ -571,12 +566,12 @@ test('emphasis is weight, in two steps, and body copy stays readable', () => {
 });
 
 test('the page is monochrome: only state, action and data tokens carry a hue', () => {
-  // Text, surfaces, borders, the primary and the accent are neutral in both themes. Colour lives
-  // in live, info, warn and error, which always arrive with a word or a shape.
+  // Text, surfaces, borders and the accent are neutral in both themes. Colour lives in the primary
+  // action, live, info, warn and error, which always arrive with a word or a shape.
   const neutral = [
     '--bg-app', '--surface-1', '--surface-2', '--surface-well',
     '--text-1', '--text-2', '--text-3',
-    '--primary', '--primary-fill', '--primary-text', '--accent', '--accent-fill',
+    '--accent', '--accent-fill',
     '--border-strong', '--border-control', '--border-card', '--border-hair',
   ];
   for (const [name, theme] of THEMES) {

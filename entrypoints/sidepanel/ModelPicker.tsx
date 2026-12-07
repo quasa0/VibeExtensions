@@ -45,7 +45,7 @@ import './modelpicker.css';
 /** What the closed chip says when the chat has no usable model. Exported for the smoke flow's docs. */
 export const PICK_A_MODEL = 'Pick a model';
 export const NO_PROVIDER = 'No provider connected';
-export const NEXT_TURN_NOTE = 'Applies from the next turn. The reply in progress stays on the model it started with.';
+export const NEXT_TURN_NOTE = 'Applies from the next turn: send a message to switch now.';
 
 /** The Thinking control's label. The level names beside it are the whole explanation. */
 export const THINKING_LABEL = 'Thinking';

@@ -821,6 +821,16 @@ async function runChat(chatId: string, tabId: number, turn: UserTurn | null): Pr
       turn,
       pullQueued: () => session.queue.splice(0),
       steer: () => sessions.steerSignal(session),
+      // A message sent after the model was switched belongs to the new model: end this run so the
+      // tail below starts the next one for it. A selection that no longer resolves does the same,
+      // and the new run reports why.
+      swapped: async () =>
+        session.queue.length > 0 &&
+        (await resolveChatModel(chatId).then(
+          (now) =>
+            now.selection.connectionId !== resolved.selection.connectionId || now.selection.model !== resolved.selection.model || now.thinking !== resolved.thinking,
+          () => true,
+        )),
       // test_mod needs the draft (its kept header, its link to an installed mod), which only this
       // closure has; `artifact` is read at call time, so a test after open_mod tests that mod.
       env: { ...envForTab(session.tabId), testMod: (code, reload, sig) => testModInTab(session.tabId, code, reload, artifact, sig) },

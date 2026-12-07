@@ -73,21 +73,18 @@ export function nextSheet(current: ChatSheet | null, event: SheetEvent, ctx: { h
 // ---------------------------------------------------------------------------
 
 /**
- * The panel shows Stop AND Queue while a run is going. One row has room for one button, so the
- * spot is shared: with nothing typed it stops the run, and the moment there is something to send
- * it queues it. Stop is never out of reach while typing, because the activity line above the
- * composer carries its own Stop for as long as the run lasts.
+ * The spot is shared: with nothing typed during a run it stops the run, and the moment there is
+ * something to send it sends, which steers the run. Nothing is ever queued. Stop stays in reach
+ * while typing: the panel shows it beside Send, the phone keeps it on the activity line.
  */
-export type SendMode = 'send' | 'queue' | 'stop';
+export type SendMode = 'send' | 'stop';
 
 export function sendMode(state: { busy: boolean; hasContent: boolean }): SendMode {
-  if (!state.busy) return 'send';
-  return state.hasContent ? 'queue' : 'stop';
+  return state.busy && !state.hasContent ? 'stop' : 'send';
 }
 
 export const SEND_LABEL: Record<SendMode, string> = {
   send: 'Send',
-  queue: 'Queue message',
   stop: 'Stop',
 };
 

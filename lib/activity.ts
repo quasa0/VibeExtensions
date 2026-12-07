@@ -124,7 +124,7 @@ export interface Activity {
    * gets the interpunct: "run_script · hide the login modal".
    */
   monoJoin: ' ' | ' · ';
-  /** Everything after the label: elapsed, step count, queued count. Already formatted. */
+  /** Everything after the label: elapsed, step count. Already formatted. */
   segments: string[];
   /**
    * Render `label` BEFORE `mono` rather than after it. Only a wait uses this: its prose comes
@@ -206,7 +206,6 @@ export function activityFor(state: ActivityState): Activity | null {
       const secs = Math.ceil(r.remainingMs / 1000);
       segments.push(secs > 0 ? `retrying in ${secs}s` : 'retrying now', `attempt ${r.attempt} of ${r.max}`);
     }
-    if (state.queued) segments.push(`${state.queued} queued`);
     return { tone: 'warn', label: retryLabel(r.reason, r.status), monoJoin: ' ', segments, action: 'stop', pulse: false };
   }
 
@@ -246,7 +245,6 @@ export function activityFor(state: ActivityState): Activity | null {
     if (chars) segments.push(chars);
   }
   if ((state.iteration ?? 1) > 1) segments.push(`step ${state.iteration}`);
-  if (state.queued) segments.push(`${state.queued} queued`);
 
   return { tone, label, mono, monoJoin, segments, action, pulse: !stalled, ...(labelFirst ? { labelFirst } : {}) };
 }

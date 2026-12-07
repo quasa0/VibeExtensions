@@ -2,6 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { applyStoredTheme } from '@/lib/theme';
 import { App } from './App';
+import './shell.css';
 
 // The authoritative read, deliberately NOT awaited before render. theme-boot.ts (a classic script
 // in index.html, ahead of the stylesheet) has already put the right palette on the document, so

@@ -1,5 +1,21 @@
 # Worklog
 
+## 2026-12-07 Steering instead of queueing, T3 Code style chat UI (main)
+
+Changed
+- A message sent mid-run now steers: it aborts the model request (and waits), keeps the partial reply, skips tool calls not yet started (a finished `propose_mod` still lands), and goes with the very next request. If the model or thinking level was changed, the run ends and a new run starts on the new one.
+- Header is one row (switcher, site, new chat, Mods, "…" with chat actions, Settings, Dashboard, theme). Model picker moved into a rounded composer. Draft panel is a one-line drawer on the composer. While a draft exists, the transcript's proposal card has no buttons. Tool runs of 3+ fold into "N steps". Icons are line icons.
+- Theme values were read from the installed T3 Code (Nightly) app's compiled CSS. System font; Geist packages removed. `AGENTS.md` updated.
+- Redirect: the user rejected the Vercel restyle as still confusing and asked to copy T3 Code more closely.
+
+Decisions
+- Control outlines are soft, as in T3, so button and input borders in views are below WCAG 3:1 non-text contrast. Text contrast is still enforced.
+- The phone popup keeps its own layout; it gets the new tokens, icons and steering only.
+
+Verification
+- `tsc` clean, 1317 unit tests pass, all smoke flows pass (one `wait` flow failed once on a timing assertion and passed on rerun). Screenshots regenerated and checked.
+- Not verified: Safari popup layouts, and steering against a live provider.
+
 ## 2026-12-05 Vercel visual system, Grok 426 fix (branch quasa0/vercel-design)
 
 Changed

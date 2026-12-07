@@ -92,6 +92,7 @@ export function ThemeToggle({ row = false }: { /** Draw it as a row of a compact
       title={`Theme: ${THEME_LABEL[theme]}, click for ${THEME_LABEL[nextTheme(theme)]}`}
       aria-label={`Theme: ${THEME_LABEL[theme]}. Click for ${THEME_LABEL[nextTheme(theme)]}.`}
       data-theme-choice={theme}
+      data-theme-name={THEME_LABEL[theme]}
     >
       <span aria-hidden="true">◐</span>
     </button>

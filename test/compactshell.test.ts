@@ -56,13 +56,12 @@ test('the one button is Send, Queue or Stop', () => {
   assert.equal(sendMode({ busy: false, hasContent: true }), 'send');
   // A run in flight and nothing typed: the button stops it.
   assert.equal(sendMode({ busy: true, hasContent: false }), 'stop');
-  // Something typed: it queues, as the panel's Queue does. Stop is still on the activity line.
-  assert.equal(sendMode({ busy: true, hasContent: true }), 'queue');
+  // Something typed: it sends, which steers the run. Stop is still on the activity line.
+  assert.equal(sendMode({ busy: true, hasContent: true }), 'send');
 });
 
 test('every mode has a name a screen reader can say', () => {
-  for (const mode of ['send', 'queue', 'stop'] as const) assert.ok(SEND_LABEL[mode].length > 0);
-  assert.notEqual(SEND_LABEL.send, SEND_LABEL.queue);
+  for (const mode of ['send', 'stop'] as const) assert.ok(SEND_LABEL[mode].length > 0);
 });
 
 // ---------------------------------------------------------------------------

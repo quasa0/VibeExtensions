@@ -14,11 +14,13 @@ export interface Shell {
   compact: boolean;
   /** The part of the compact top bar the current view fills (the chat puts its title there). */
   barSlot: HTMLElement | null;
+  /** The side panel's header menu, where the chat puts its own actions. Null elsewhere. */
+  menuSlot: HTMLElement | null;
   /** Where bottom sheets are portalled: the shell's root, so the compact-scoped CSS reaches them. */
   sheetHost: HTMLElement | null;
 }
 
-export const PANEL_SHELL: Shell = { compact: false, barSlot: null, sheetHost: null };
+export const PANEL_SHELL: Shell = { compact: false, barSlot: null, menuSlot: null, sheetHost: null };
 
 export const ShellContext = createContext<Shell>(PANEL_SHELL);
 

@@ -5,7 +5,8 @@ import { hasConsented } from '@/lib/consent';
 import { keyboardInset, popupLayout, targetChip } from '@/lib/mobile';
 import { rpc } from '@/lib/rpc';
 import { Chat } from './Chat';
-import { BackIcon, DashboardIcon, MenuIcon, SettingsIcon } from './components/icons';
+import { HeaderMenu } from './components/HeaderMenu';
+import { BackIcon, DashboardIcon, MenuIcon, ModsIcon, SettingsIcon } from './components/icons';
 import { Sheet, SheetRow } from './components/Sheet';
 import { ThemeToggle } from './components/ThemeToggle';
 import { Consent } from './Consent';
@@ -97,8 +98,12 @@ export function App({ surface = 'panel' }: AppProps = {}) {
   const [barSlot, setBarSlot] = useState<HTMLElement | null>(null);
   const [sheetHost, setSheetHost] = useState<HTMLElement | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [menuSlot, setMenuSlot] = useState<HTMLElement | null>(null);
   const menuRef = useRef<HTMLButtonElement>(null);
-  const shell = useMemo<Shell>(() => (compact ? { compact, barSlot, sheetHost } : PANEL_SHELL), [compact, barSlot, sheetHost]);
+  const shell = useMemo<Shell>(
+    () => (compact ? { compact, barSlot, menuSlot: null, sheetHost } : surface === 'panel' ? { ...PANEL_SHELL, barSlot, menuSlot } : PANEL_SHELL),
+    [compact, surface, barSlot, menuSlot, sheetHost],
+  );
 
   // Track the active tab in this window so every action targets the page the user is looking at.
   useEffect(() => {
@@ -386,70 +391,68 @@ export function App({ surface = 'panel' }: AppProps = {}) {
     );
   }
 
+  /*
+    The panel's header is one row, after T3 Code: the chat's title (a switcher), the page it acts
+    on, then new chat, Mods and "…". The chat fills the title and its half of the menu through the
+    shell's slots. On Mods and Settings the left side is a back button and the view's name.
+  */
   return (
-    <div className="app" data-surface="panel">
-      {/*
-        The bar is two groups with the host between them.
-
-        Left: the two screens you move between while working — Chat and Mods — as tabs, because
-        that is what they are. Right: the controls you reach for occasionally. Settings is still a
-        view of this panel — it carries `aria-current="page"` and the same volt active treatment the
-        tabs do — it has simply stopped competing with Chat and Mods for the left edge; Dashboard
-        leaves the panel, so it is a plain button; the theme toggle is a preference. All three are
-        one family: same box, same spacing, same hover.
-
-        Below the container breakpoint (see .tabs in styles.css) Settings and Dashboard drop their
-        labels and become their icons alone. The labels stay in the DOM as the accessible name —
-        visually hidden, not display:none — and both carry an explicit aria-label and title so the
-        icon-only state is never a mystery.
-      */}
-      <nav className="tabs">
-        <div className="tab-group">
-          <button type="button" data-view="chat" aria-current={tab === 'chat' ? 'page' : undefined} className={tab === 'chat' ? 'active' : ''} onClick={() => setTab('chat')}>Chat</button>
-          <button type="button" data-view="mods" aria-current={tab === 'mods' ? 'page' : undefined} className={tab === 'mods' ? 'active' : ''} onClick={() => setTab('mods')}>
-          Mods
-          {updateCount > 0 && (
-            <span className="tab-badge" data-testid="mods-update-badge" aria-label={`, ${updateCount} update${updateCount === 1 ? '' : 's'} available`}>
-              {updateCount}
-            </span>
+    <ShellContext.Provider value={shell}>
+      <div className="app" data-surface="panel">
+        <nav className="tabs" aria-label="usermods">
+          {tab === 'chat' ? (
+            <div className="chat-slot" ref={setBarSlot} />
+          ) : (
+            <div className="tab-group">
+              <button type="button" className="icon-btn" data-view="chat" aria-label="Back to chat" title="Back to chat" onClick={() => setTab('chat')}>
+                <BackIcon />
+              </button>
+              <h1 className="header-title">{tab === 'mods' ? 'Mods' : 'Settings'}</h1>
+            </div>
           )}
-        </button>
-        </div>
-        {/* The page in view. A volt dot means a real page the panel can act on. It takes the slack
-            between the groups and only truncates when the panel is genuinely too narrow. */}
-        <span className="status" title={pageUrl || host}>
-          {host && <span className="dot" aria-hidden="true" />}
-          <span className="status-host">{host}</span>
-        </span>
-        <div className="tab-group actions">
-          <button
-            type="button"
-            className={`tab-action${tab === 'settings' ? ' active' : ''}`}
-            data-view="settings"
-            data-action="settings"
-            aria-current={tab === 'settings' ? 'page' : undefined}
-            aria-label="Settings"
-            title="Settings"
-            onClick={() => setTab('settings')}
-          >
-            <SettingsIcon />
-            <span className="tab-action-label">Settings</span>
-          </button>
-          <button
-            type="button"
-            className="tab-action"
-            data-action="dashboard"
-            aria-label="Dashboard"
-            title="Open the dashboard: every chat and every mod, in a full tab"
-            onClick={() => void openDashboard()}
-          >
-            <DashboardIcon />
-            <span className="tab-action-label">Dashboard</span>
-          </button>
-          <ThemeToggle />
-        </div>
-      </nav>
-      {views}
-    </div>
+          <span className="status" title={pageUrl || host}>
+            <span className="status-host">{tab === 'chat' ? host : ''}</span>
+          </span>
+          <div className="tab-group actions">
+            <button
+              type="button"
+              className="icon-btn"
+              data-view="mods"
+              aria-current={tab === 'mods' ? 'page' : undefined}
+              aria-label="Mods"
+              title="Mods"
+              onClick={() => setTab('mods')}
+            >
+              <ModsIcon />
+              {updateCount > 0 && (
+                <span className="tab-badge" data-testid="mods-update-badge" aria-label={`, ${updateCount} update${updateCount === 1 ? '' : 's'} available`}>
+                  {updateCount}
+                </span>
+              )}
+            </button>
+            <HeaderMenu>
+              <div ref={setMenuSlot} />
+              <button
+                type="button"
+                className="menu-row"
+                data-view="settings"
+                data-action="settings"
+                aria-current={tab === 'settings' ? 'page' : undefined}
+                onClick={() => setTab('settings')}
+              >
+                <SettingsIcon />
+                Settings
+              </button>
+              <button type="button" className="menu-row" data-action="dashboard" title="Every chat and every mod, in a full tab" onClick={() => void openDashboard()}>
+                <DashboardIcon />
+                Dashboard
+              </button>
+              <ThemeToggle />
+            </HeaderMenu>
+          </div>
+        </nav>
+        {views}
+      </div>
+    </ShellContext.Provider>
   );
 }

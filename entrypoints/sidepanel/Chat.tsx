@@ -14,7 +14,7 @@ import { ModPicker } from './components/ModPicker';
 import { IDLE_ACTIVITY, activityFromEvent, allDisconnected, withActivity, withoutActivity, type ChatActivity } from '@/lib/activity';
 import { putBlobs } from '@/lib/blobs';
 import { archivedChats, isArchived, liveChats, loadItems, pickChatToShow, relativeTime, saveItems, titleFromText, type Chat as ChatRecord } from '@/lib/chats';
-import { ArchiveIcon, ChevronDownIcon, CloseIcon, DashboardIcon, DeleteIcon, EditModIcon, PlusIcon, QueueIcon, RenameIcon, SendIcon, StopIcon, UnarchiveIcon } from './components/icons';
+import { ArchiveIcon, ChevronDownIcon, CloseIcon, DashboardIcon, DeleteIcon, EditModIcon, NewChatIcon, PlusIcon, RenameIcon, SendIcon, StopIcon, UnarchiveIcon } from './components/icons';
 import { MenuButton } from './components/Menu';
 import { Sheet, SheetRow } from './components/Sheet';
 import { useShell } from './shell';
@@ -1406,13 +1406,12 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
    */
   const folds = useMemo(() => {
     const map = new Map<number, number[] | 'folded'>();
-    if (!compact) return map;
     for (const block of foldToolRows(items)) {
       if (block.kind !== 'steps') continue;
       block.indices.forEach((index, k) => map.set(index, k === 0 ? block.indices : 'folded'));
     }
     return map;
-  }, [compact, items]);
+  }, [items]);
 
   const unsupported = !pageUrl || /^(chrome|edge|about|chrome-extension|devtools):/.test(pageUrl);
   /**
@@ -1457,141 +1456,160 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
     </div>
   ) : null;
 
-  return (
-    <div className="chat">
-      {/* The chat bar: the switcher, the model, and what you do to this chat. It is on screen
-          whenever there is a page to act on — not only once a chat exists — because the model
-          chip lives here and a chat with no model yet is exactly the one that needs it. */}
-      {!compact && !unsupported && host && (
-        <div className="chatbar">
-          {renaming !== null ? (
-            <input
-              ref={renameRef}
-              className="rename"
-              value={renaming}
-              onChange={(e) => setRenaming(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  void commitRename();
-                } else if (e.key === 'Escape') {
-                  e.preventDefault();
-                  setRenaming(null);
-                }
-              }}
-              onBlur={() => setRenaming(null)}
-              placeholder="Name this chat"
-              aria-label="Chat name"
-            />
-          ) : (
-            <select value={chatId ?? ''} onChange={(e) => switchTo(e.target.value || null)} title={`Chats on ${host}`}>
-              <option value="">New chat…</option>
-              {live.map((c) => (
+  /** In the header menu a chat action is a menu row; in the Mac popover's bar, an icon button. */
+  const actionClass = shell.menuSlot ? 'btn action menu-row' : 'btn action';
+  const switcher = (
+    <>
+      {renaming !== null ? (
+        <input
+          ref={renameRef}
+          className="rename"
+          value={renaming}
+          onChange={(e) => setRenaming(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              void commitRename();
+            } else if (e.key === 'Escape') {
+              e.preventDefault();
+              setRenaming(null);
+            }
+          }}
+          onBlur={() => setRenaming(null)}
+          placeholder="Name this chat"
+          aria-label="Chat name"
+        />
+      ) : (
+        <select value={chatId ?? ''} onChange={(e) => switchTo(e.target.value || null)} title={`Chats on ${host}`}>
+          <option value="">New chat…</option>
+          {live.map((c) => (
+            <option key={c.id} value={c.id} title={chatOptionTitle(c)}>
+              {chatOptionLabel(c)}
+            </option>
+          ))}
+          {archived.length > 0 && (
+            <optgroup label="Archived">
+              {archived.map((c) => (
                 <option key={c.id} value={c.id} title={chatOptionTitle(c)}>
                   {chatOptionLabel(c)}
                 </option>
               ))}
-              {archived.length > 0 && (
-                <optgroup label="Archived">
-                  {archived.map((c) => (
-                    <option key={c.id} value={c.id} title={chatOptionTitle(c)}>
-                      {chatOptionLabel(c)}
-                    </option>
-                  ))}
-                </optgroup>
-              )}
-            </select>
+            </optgroup>
           )}
-          {/* Which model this chat talks to, and how hard it thinks, as one chip that opens the
-              picker over the transcript. It is in this bar rather than in the composer because the
-              model is a property of the chat, not of the message being typed, and because it is
-              changed rarely: the composer is looked at all the time and is kept to one row. While
-              a rename is in progress the bar is the field and Save, nothing else. */}
-          {renaming === null && providers.ready && (
-            <ModelPicker
-              state={providers.state}
-              signedIn={providers.signedIn}
-              selection={selection}
-              resolved={modelResolved}
-              onSelect={chooseModel}
-              onManage={() => onOpenSettings?.()}
-              thinking={thinking}
-              onThinking={chooseThinking}
-            />
-          )}
-          {/* Editing a mod is a first-class way to start, so it sits with the chat's own actions
-              rather than behind the Mods tab. It is enabled whether or not this chat has anything
-              in it: picking a mod from a chat that is mid-draft opens a NEW chat for it (the
-              background's editModPlan decides), so this can never cost the user their work. */}
-          {renaming === null && (
-            <button
-              className="btn action"
-              data-action="edit-mod"
-              onClick={() => setPickingMod((v) => !v)}
-              aria-expanded={pickingMod}
-              aria-label="Edit a mod"
-              title="Open one of your installed mods in a chat and keep building on it"
-              data-testid="edit-a-mod"
-            >
-              <EditModIcon />
-              <span className="action-label">Edit a mod</span>
-            </button>
-          )}
-          {renaming !== null ? (
-            // Mousedown, not click: the input's blur would close rename mode before a click landed.
-            <button className="btn primary" data-action="save-name" onMouseDown={(e) => e.preventDefault()} onClick={() => void commitRename()} title="Save this name">Save</button>
-          ) : (
-            <button
-              className="btn action"
-              data-action="rename"
-              onClick={startRename}
-              disabled={!chatId}
-              aria-label="Rename"
-              title="Give this chat your own name. It will not be renamed automatically afterwards."
-            >
-              <RenameIcon />
-              <span className="action-label">Rename</span>
-            </button>
-          )}
-          {renaming !== null ? null : viewingArchived ? (
-            <>
-              <button
-                className="btn action"
-                data-action="unarchive"
-                onClick={() => void setArchived(chatId!, false)}
-                aria-label="Unarchive"
-                title="Move this chat back to the main list"
-              >
-                <UnarchiveIcon />
-                <span className="action-label">Unarchive</span>
-              </button>
-              <button
-                className="btn action danger"
-                data-action="delete"
-                onClick={() => void removeChat()}
-                aria-label="Delete"
-                title="Delete this chat for good"
-              >
-                <DeleteIcon />
-                <span className="action-label">Delete</span>
-              </button>
-            </>
-          ) : (
-            // Archive is reversible, so it stays a secondary button; coral is kept for Delete.
-            <button
-              className="btn action"
-              data-action="archive"
-              onClick={() => void setArchived(chatId!, true)}
-              disabled={!chatId}
-              aria-label="Archive"
-              title="Archive this chat: it moves to the Archived group and stops opening by default"
-            >
-              <ArchiveIcon />
-              <span className="action-label">Archive</span>
-            </button>
-          )}
+        </select>
+      )}
+    </>
+  );
+  const modelPicker = providers.ready && (
+    <ModelPicker
+      state={providers.state}
+      signedIn={providers.signedIn}
+      selection={selection}
+      resolved={modelResolved}
+      onSelect={chooseModel}
+      onManage={() => onOpenSettings?.()}
+      thinking={thinking}
+      onThinking={chooseThinking}
+    />
+  );
+  const chatActions = (
+    <>
+      {/* Editing a mod is a first-class way to start, so it sits with the chat's own actions
+          rather than behind the Mods tab. It is enabled whether or not this chat has anything
+          in it: picking a mod from a chat that is mid-draft opens a NEW chat for it (the
+          background's editModPlan decides), so this can never cost the user their work. */}
+      {renaming === null && (
+        <button
+          className={actionClass}
+          data-action="edit-mod"
+          onClick={() => setPickingMod((v) => !v)}
+          aria-expanded={pickingMod}
+          aria-label="Edit a mod"
+          title="Open one of your installed mods in a chat and keep building on it"
+          data-testid="edit-a-mod"
+        >
+          <EditModIcon />
+          <span className="action-label">Edit a mod</span>
+        </button>
+      )}
+      {renaming !== null ? (
+        // Mousedown, not click: the input's blur would close rename mode before a click landed.
+        <button className="btn primary" data-action="save-name" onMouseDown={(e) => e.preventDefault()} onClick={() => void commitRename()} title="Save this name">Save</button>
+      ) : (
+        <button
+          className={actionClass}
+          data-action="rename"
+          onClick={startRename}
+          disabled={!chatId}
+          aria-label="Rename"
+          title="Give this chat your own name. It will not be renamed automatically afterwards."
+        >
+          <RenameIcon />
+          <span className="action-label">Rename</span>
+        </button>
+      )}
+      {renaming !== null ? null : viewingArchived ? (
+        <>
+          <button
+            className={actionClass}
+            data-action="unarchive"
+            onClick={() => void setArchived(chatId!, false)}
+            aria-label="Unarchive"
+            title="Move this chat back to the main list"
+          >
+            <UnarchiveIcon />
+            <span className="action-label">Unarchive</span>
+          </button>
+          <button
+            className={`${actionClass} danger`}
+            data-action="delete"
+            onClick={() => void removeChat()}
+            aria-label="Delete"
+            title="Delete this chat for good"
+          >
+            <DeleteIcon />
+            <span className="action-label">Delete</span>
+          </button>
+        </>
+      ) : (
+        // Archive is reversible, so it stays a secondary button; coral is kept for Delete.
+        <button
+          className={actionClass}
+          data-action="archive"
+          onClick={() => void setArchived(chatId!, true)}
+          disabled={!chatId}
+          aria-label="Archive"
+          title="Archive this chat: it moves to the Archived group and stops opening by default"
+        >
+          <ArchiveIcon />
+          <span className="action-label">Archive</span>
+        </button>
+      )}
+    </>
+  );
+
+  return (
+    <div className="chat">
+      {!compact && !unsupported && host && !shell.barSlot && (
+        <div className="chatbar">
+          {switcher}
+          {renaming === null && modelPicker}
+          {chatActions}
         </div>
       )}
+      {!compact && !unsupported && host && shell.barSlot &&
+        createPortal(
+          <div className="chatbar">
+            {switcher}
+            {renaming === null && (
+              <button type="button" className="icon-btn" data-action="new" aria-label="New chat" title="New chat" onClick={newChat} disabled={!chatId && items.length === 0}>
+                <NewChatIcon />
+              </button>
+            )}
+          </div>,
+          shell.barSlot,
+        )}
+      {!compact && !unsupported && host && shell.menuSlot && createPortal(<div className="chatbar">{chatActions}</div>, shell.menuSlot)}
       <div className="messages" onDrop={onDrop} onDragOver={onDragOver} onDragLeave={() => setDragging(false)}>
         {/* Until the lookup resolves we do not know whether this host has a chat to restore, so
             neither the empty state nor a transcript is shown — the panel must not flash "describe
@@ -1640,8 +1658,7 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
           switch (it.kind) {
             case 'user':
               return (
-                <div key={i} className={`msg user${it.queued ? ' queued' : ''}`}>
-                  {it.queued && <div className="label" style={{ marginBottom: 6 }}>queued · sends between steps</div>}
+                <div key={i} className="msg user">
                   {it.images && it.images.length > 0 && <SentImages images={it.images} onOpen={setViewing} />}
                   {it.text}
                   {it.refs && (
@@ -1772,6 +1789,22 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
         )}
         <div ref={bottomRef} />
       </div>
+      <Activity
+        phase={activity.phase}
+        tool={activity.tool}
+        detail={activity.detail}
+        iteration={activity.iteration}
+        startedAt={activity.startedAt}
+        lastEventAt={activity.lastEventAt}
+        writing={activity.writing}
+        thinkingChars={activity.thinkingChars}
+        thinkingText={activity.thinkingText}
+        disconnected={activity.disconnected}
+        retry={activity.retry}
+        onStop={abort}
+        onRetry={() => void retry()}
+        stopAlways={compact}
+      />
       {pickingMod && !compact && <ModPicker mods={mods} pageUrl={pageUrl} onPick={(m) => void editMod(m)} onCancel={() => setPickingMod(false)} />}
       {/* The save that stopped to ask. Neither button is destructive and neither is the default:
           updating rewrites a mod the user may not have meant, keeping both leaves two mods running
@@ -1868,26 +1901,9 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
           )}
         </div>
       )}
-      <Activity
-        phase={activity.phase}
-        tool={activity.tool}
-        detail={activity.detail}
-        iteration={activity.iteration}
-        startedAt={activity.startedAt}
-        lastEventAt={activity.lastEventAt}
-        writing={activity.writing}
-        thinkingChars={activity.thinkingChars}
-        thinkingText={activity.thinkingText}
-        queued={activity.queued}
-        disconnected={activity.disconnected}
-        retry={activity.retry}
-        onStop={abort}
-        onRetry={() => void retry()}
-        stopAlways
-      />
       {/* The phone's composer: one row. "+" on the left holds everything that is not typing
           (point at an element, attach an image, the model, a new chat), the message box grows
-          with its text, and the one button on the right is Send, Queue or Stop by turns
+          with its text, and the one button on the right is Send or Stop by turns
           (sendMode in lib/compactshell.ts). Chips appear above the row only when there are any. */}
       {compact && (
         <div className={`composer compact${dragging ? ' dragging' : ''}`} onPaste={onPaste} onDrop={onDrop} onDragOver={onDragOver} onDragLeave={() => setDragging(false)}>
@@ -1959,7 +1975,7 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
               onClick={() => (mode === 'stop' ? abort() : void send())}
               disabled={mode === 'stop' ? false : (!text.trim() && !images.length) || unsupported || !modelReady}
             >
-              {mode === 'stop' ? <StopIcon /> : mode === 'queue' ? <QueueIcon /> : <SendIcon />}
+              {mode === 'stop' ? <StopIcon /> : <SendIcon />}
             </button>
           </div>
           <input
@@ -1978,7 +1994,7 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
       {/* The panel's and the Mac popover's composer: one row, like the phone's, adapted to a
           pointer. "+" on the left is a menu of the things you do to a message now and then (point
           at an element, attach an image, a new chat), the message box starts at one line and grows
-          with its text, and the one button on the right is Send, Queue or Stop by turns (sendMode
+          with its text, and the one button on the right is Send or Stop by turns (sendMode
           in lib/compactshell.ts) — Stop stays on the activity line for the whole run, so typing
           never puts it out of reach. Chips appear above the row only when there are any, and the
           two things about the model that cannot wait for the picker (a swap that waits for the
@@ -2007,6 +2023,22 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
             </div>
           )}
           {attachNote && <div className="attach-note">{attachNote}</div>}
+          <div className="composer-box">
+          <textarea
+            ref={textareaRef}
+            rows={1}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                void send();
+              }
+            }}
+            aria-label="Message"
+            placeholder={unsupported ? 'Open a web page first' : picking ? 'Click an element on the page…' : busy ? 'Steer the reply…' : 'What should this page do differently?'}
+            disabled={unsupported}
+          />
           <div className="composer-row">
             <MenuButton
               className="cbtn add"
@@ -2044,21 +2076,14 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
                 },
               ]}
             />
-            <textarea
-              ref={textareaRef}
-              rows={1}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  e.preventDefault();
-                  void send();
-                }
-              }}
-              aria-label="Message"
-              placeholder={unsupported ? 'Open a web page first' : picking ? 'Click an element on the page…' : 'What should this page do differently?'}
-              disabled={unsupported}
-            />
+            {shell.menuSlot && modelPicker}
+            <span className="composer-spacer" />
+            {/* Typing during a run steers it, so Stop moves aside rather than away. */}
+            {busy && mode === 'send' && (
+              <button type="button" className="cbtn" data-action="stop" aria-label="Stop" title="Stop this run" onClick={abort}>
+                <StopIcon />
+              </button>
+            )}
             <button
               type="button"
               className={`cbtn send ${mode}`}
@@ -2066,22 +2091,19 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
               data-mode={mode}
               aria-label={SEND_LABEL[mode]}
               title={
-                mode !== 'stop' && !modelReady && providers.ready && !modelResolved.ok
-                  ? modelResolved.message
-                  : mode === 'stop'
-                    ? 'Stop this run'
-                    : mode === 'queue'
-                      ? 'Queue: it goes to the model between its steps (Enter)'
-                      : 'Send (Enter; Shift+Enter for a new line)'
+                mode === 'stop'
+                  ? 'Stop this run'
+                  : !modelReady && providers.ready && !modelResolved.ok
+                    ? modelResolved.message
+                    : 'Send (Enter; Shift+Enter for a new line)'
               }
               onClick={() => (mode === 'stop' ? abort() : void send())}
               disabled={mode === 'stop' ? false : (!text.trim() && !images.length) || unsupported || !modelReady}
             >
-              {mode === 'stop' ? <StopIcon /> : mode === 'queue' ? <QueueIcon /> : <SendIcon />}
-              {/* The word beside the mark, shown only where the composer is wide enough for it
-                  (the same container-query convention the tab bar uses for its labels). */}
-              <span className="cbtn-label">{mode === 'stop' ? 'Stop' : mode === 'queue' ? 'Queue' : 'Send'}</span>
+              {mode === 'stop' ? <StopIcon /> : <SendIcon />}
+              <span className="cbtn-label">{SEND_LABEL[mode]}</span>
             </button>
+          </div>
           </div>
           <input
             ref={fileRef}

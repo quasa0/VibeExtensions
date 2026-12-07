@@ -697,6 +697,7 @@ async function settings(theme = 'dark', name = '04-settings.png') {
     });
     await openSite(b.ctx, 'https://en.wikipedia.org/wiki/Common_kingfisher');
     await panel.waitForTimeout(800);
+    await openMore(panel);
     await panel.locator('[data-action="settings"]').click();
     // Open the first provider, so the capture shows a provider's form and not only three summaries.
     await panel.locator('[data-testid="provider-card"][data-connection="cap-anthropic"] [data-testid="provider-toggle"]').click();
@@ -1502,7 +1503,7 @@ async function artifactFlow({ capture = false } = {}) {
 
     // Saved from the CARD, which is where the owner was looking. It is the same save the panel
     // offers: it writes the current draft over the mod this chat is linked to.
-    await newCardSave.click();
+    await panel.locator('[data-testid="artifact-save"]').click();
     await panel.locator('[data-testid="artifact-status"]', { hasText: 'Updated' }).waitFor({ timeout: 15_000 });
     mods = await storedMods(panel);
     if (mods.length !== 1) fail(`Update mod created a duplicate: storage holds ${mods.length} mods`);
@@ -1890,6 +1891,7 @@ async function themeFlow() {
       if (before.attr !== (from === 'system' ? null : from)) {
         fail(`expected to be on ${from}, data-theme is ${JSON.stringify(before.attr)}`);
       }
+      await openMore(panel);
       await toggle.click();
       await panel.waitForTimeout(250);
       const after = await themeState(panel);
@@ -1901,6 +1903,7 @@ async function themeFlow() {
     log('theme: the toggle cycles Dark -> Light -> System and persists each step');
 
     // Settle on light, then reload and sample the very first paint.
+    await openMore(panel);
     await toggle.click(); // dark -> light
     await panel.waitForTimeout(250);
     if ((await themeState(panel)).attr !== 'light') fail('expected to be on light before the reload check');
@@ -1941,7 +1944,9 @@ async function themeFlow() {
       fail(`color-scheme on a light panel was ${JSON.stringify(afterReload.colorScheme)} — native selects and scrollbars would stay dark`);
     }
     // And the other way, so this is not just a light-only assertion.
+    await openMore(panel);
     await toggle.click(); // light -> system
+    await openMore(panel);
     await toggle.click(); // system -> dark
     await panel.waitForTimeout(250);
     const dark = await themeState(panel);
@@ -2337,6 +2342,7 @@ async function switcherOptions(panel) {
  */
 async function startRename(panel, attempts = 3) {
   for (let i = 0; i < attempts; i++) {
+    await openMore(panel);
     await panel.locator('.chatbar [data-action="rename"]').click({ timeout: 10_000 }).catch(() => {});
     try {
       await panel.locator('.chatbar input.rename').waitFor({ timeout: 3000 });
@@ -2413,6 +2419,7 @@ async function chatsFlow() {
     // --- 5. Archiving takes it out of the default view, into an Archived group.
     const archiveBtn = panel.locator('.chatbar [data-action="archive"]');
     if (!(await archiveBtn.count())) fail('the switcher had no Archive button');
+    await openMore(panel);
     await archiveBtn.click();
     await panel.waitForTimeout(600);
     if (!(await panel.locator('.messages .empty').count())) fail('archiving the only chat did not leave the empty state');
@@ -2466,7 +2473,7 @@ async function chatsFlow() {
     await panel.locator('textarea').fill('and dim the images a little');
     await panel.locator('.composer .cbtn.send').click();
     await panel.waitForTimeout(1500);
-    await panel.locator('.chatbar [data-action="archive"]').waitFor({ timeout: 20_000 }).catch(() => {});
+    await panel.locator('.chatbar [data-action="archive"]').waitFor({ state: 'attached', timeout: 20_000 }).catch(() => {});
     // Long enough for a title call to have landed, had the chat been eligible for one.
     await panel.waitForTimeout(3000);
     await reopenPanel(panel);
@@ -2505,6 +2512,7 @@ async function chatsFlow() {
     // coral is kept for the one that is not), so archiving is how a user reaches it here. The
     // archive is itself an index write landing on this id moments before the delete, which suits
     // this test: it is one more writer in the window the bug lived in.
+    await openMore(panel);
     await panel.locator('.chatbar [data-action="archive"]').click({ timeout: 10_000 });
     await panel.waitForTimeout(800);
     const archivedOption = await panel.locator('.chatbar select optgroup[label="Archived"] option').first().getAttribute('value');
@@ -2513,6 +2521,7 @@ async function chatsFlow() {
     await panel.waitForTimeout(800);
 
     panel.once('dialog', (d) => void d.accept());
+    await openMore(panel);
     await panel.locator('.chatbar [data-action="delete"].danger').click({ timeout: 10_000 });
     // Long enough for the run's own writers (and the title call that follows 'done') to land, which
     // is exactly what used to put the row back.
@@ -3555,6 +3564,7 @@ async function dashboardFlow({ capture = false } = {}) {
       // The theme is driven through the toggle rather than through storage plus a reload: a reload
       // would drop the open preview and re-collapse the list, and the two shots would then be of
       // two different pages.
+      await openMore(page);
       await page.locator('.theme-toggle').click();
       await page.waitForTimeout(500);
       const nowLight = await page.evaluate(() =>
@@ -3565,7 +3575,9 @@ async function dashboardFlow({ capture = false } = {}) {
       await page.waitForTimeout(200);
       await shot(page, '07-dashboard-light.png');
       // Back to dark, so nothing after this step inherits a light page.
+      await openMore(page);
       await page.locator('.theme-toggle').click(); // light -> system
+      await openMore(page);
       await page.locator('.theme-toggle').click(); // system -> dark
       await page.waitForTimeout(300);
     }
@@ -3805,6 +3817,12 @@ async function visibleHostChars(page) {
   });
 }
 
+/** Open the panel header's "…" menu, where there is one and it is closed. */
+async function openMore(page) {
+  const more = page.locator('[data-action="more"]');
+  if ((await more.count()) && (await more.getAttribute('aria-expanded')) !== 'true') await more.click();
+}
+
 async function tabbarFlow({ capture = false } = {}) {
   const fail = (m) => {
     throw new Error(`tabbar: ${m}`);
@@ -3839,7 +3857,7 @@ async function tabbarFlow({ capture = false } = {}) {
         const box = await panel.evaluate(() => {
           const bar = document.querySelector('.tabs');
           const r = bar.getBoundingClientRect();
-          const kids = [...bar.querySelectorAll('button, .status')];
+          const kids = [...bar.querySelectorAll('button, .status')].filter((k) => !k.closest('.header-pop'));
           return {
             scrollWidth: bar.scrollWidth,
             clientWidth: bar.clientWidth,
@@ -3904,36 +3922,15 @@ async function tabbarFlow({ capture = false } = {}) {
           }
         }
 
-        // --- Labels: hidden when narrow, shown when wide ---------------------
-        const labels = await panel.evaluate(() =>
-          ['settings', 'dashboard'].map((a) => {
-            const el = document.querySelector(`[data-action="${a}"] .tab-action-label`);
-            const r = el.getBoundingClientRect();
-            return { a, text: (el.textContent ?? '').trim(), visible: r.width > 1 && r.height > 1 };
-          }),
-        );
-        const wide = width >= 640;
-        for (const l of labels) {
-          if (wide && !l.visible) fail(`${at}: the ${l.a} label should be visible at this width`);
-          if (!wide && l.visible) fail(`${at}: the ${l.a} label is still visible — the bar did not go icon-only`);
-          // Hidden or not, the text stays in the DOM: it is the accessible name.
-          if (!l.text) fail(`${at}: the ${l.a} label has no text content`);
-        }
-
-        // Icon-only must still be named, and the icon itself must be there and drawn.
-        for (const [action, expected] of [['settings', 'Settings'], ['dashboard', 'Dashboard']]) {
-          const name = await accessibleName(panel, `[data-action="${action}"]`);
-          if (name !== expected) fail(`${at}: ${action} exposes the accessible name ${JSON.stringify(name)}, not ${JSON.stringify(expected)}`);
-          const title = await panel.getAttribute(`[data-action="${action}"]`, 'title');
-          if (!title) fail(`${at}: ${action} has no title tooltip`);
-          const icon = await panel.evaluate((a) => {
-            const svg = document.querySelector(`[data-action="${a}"] svg.ico`);
-            if (!svg) return null;
-            const r = svg.getBoundingClientRect();
-            return { w: Math.round(r.width), h: Math.round(r.height) };
-          }, action);
-          if (!icon) fail(`${at}: ${action} has no inline icon`);
-          if (icon.w < 12 || icon.h < 12) fail(`${at}: the ${action} icon rendered at ${icon.w}x${icon.h}`);
+        // Icon-only buttons must still be named, and the icon must be drawn.
+        for (const [sel, expected] of [['.tabs [data-view="mods"]', 'Mods'], ['.tabs [data-action="more"]', 'More']]) {
+          const name = await accessibleName(panel, sel);
+          if (name !== expected) fail(`${at}: ${expected} exposes the accessible name ${JSON.stringify(name)}`);
+          const icon = await panel.evaluate((q) => {
+            const r = document.querySelector(`${q} svg.ico`)?.getBoundingClientRect();
+            return r ? { w: Math.round(r.width), h: Math.round(r.height) } : null;
+          }, sel);
+          if (!icon || icon.w < 12 || icon.h < 12) fail(`${at}: the ${expected} icon is missing or too small`);
         }
 
         // --- The hostname is not sacrificed to make room ---------------------
@@ -3957,36 +3954,18 @@ async function tabbarFlow({ capture = false } = {}) {
       await panel.setViewportSize({ width: 360, height: PANEL.height });
       await panel.waitForTimeout(200);
 
+      await openMore(panel);
       await panel.locator('[data-action="settings"]').click();
       await panel.locator('.view', { hasText: 'Provider' }).first().waitFor({ timeout: 10_000 });
       const current = await panel.getAttribute('[data-action="settings"]', 'aria-current');
       if (current !== 'page') fail(`${theme}: selecting Settings left aria-current=${JSON.stringify(current)}`);
-      if (!(await panel.locator('[data-action="settings"].active').count())) {
-        fail(`${theme}: the selected Settings control carries no active class`);
-      }
-      // Distinguishable without relying on colour alone: the selected control changes its border,
-      // which is a shape cue a colour-blind user (or a greyscale display) still gets.
-      const borders = await panel.evaluate(() => {
-        const el = document.querySelector('[data-action="settings"]');
-        const dash = document.querySelector('[data-action="dashboard"]');
-        const g = (n) => {
-          const cs = getComputedStyle(n);
-          return { color: cs.borderTopColor, width: cs.borderTopWidth, shadow: cs.boxShadow };
-        };
-        return { on: g(el), off: g(dash) };
-      });
-      if (borders.on.color === borders.off.color && borders.on.shadow === borders.off.shadow) {
-        fail(`${theme}: the selected Settings control is indistinguishable from the unselected Dashboard control`);
-      }
+      const title = (await panel.locator('.header-title').textContent())?.trim();
+      if (title !== 'Settings') fail(`${theme}: the header names the view ${JSON.stringify(title)}`);
 
-      // And back. Chat is the left group's first tab.
       await panel.locator('.tab-group [data-view="chat"]').click();
       await waitForComposer(panel);
       if ((await panel.getAttribute('[data-action="settings"]', 'aria-current')) != null) {
         fail(`${theme}: Settings still reported itself current after returning to Chat`);
-      }
-      if (!(await panel.locator('[data-view="chat"].active').count())) {
-        fail(`${theme}: Chat is not marked active after returning to it`);
       }
     } finally {
       await b.close();
@@ -3994,7 +3973,7 @@ async function tabbarFlow({ capture = false } = {}) {
   }
 
   console.log(
-    `tabbar: OK — no overflow or wrap at ${TABBAR_WIDTHS.join('/')}px in both themes, icon-only below the breakpoint with accessible names intact, labels at 640, "${TABBAR_HOST}" legible, Settings selects the view and Chat returns`,
+    `tabbar: OK — one row at ${TABBAR_WIDTHS.join("/")}px in both themes, named icon buttons, "${TABBAR_HOST}" legible, Settings opens from the menu and Back returns`,
   );
 }
 
@@ -4509,13 +4488,12 @@ async function thinkingFlow() {
     await waitForComposer(panel);
 
     // --- 1. the control appears inside the model dropdown, and starts on Default ----------
-    // The row is not in the composer any more: it lives in the popover the chat bar's model chip
+    // The row is not drawn in the composer: it lives in the popover the composer's model chip
     // opens, under the list of models it applies to, with no help sentence.
     await openModelPicker(panel);
     const row = panel.locator('[data-testid="model-pop"] [data-testid="thinking-row"]');
     await row.waitFor({ timeout: 15_000 });
     if (await panel.locator('[data-testid="thinking-help"]').count()) fail('the Thinking control still carries a help sentence');
-    if (await panel.locator('.composer [data-testid="thinking-row"], .composer [data-testid="thinking-level"]').count()) fail('the Thinking row is still drawn in the composer');
     const levels = await panel.locator('[data-testid="thinking-level"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-level')));
     if (JSON.stringify(levels) !== '["default","off","low","medium","high"]') fail(`the row offers ${JSON.stringify(levels)}`);
     const checked = async () => panel.locator('[data-testid="thinking-level"][aria-checked="true"]').getAttribute('data-level');
@@ -4634,7 +4612,7 @@ async function thinkingFlow() {
     if (await panel.locator('[data-testid="model-button-thinking"]').count()) fail('the chip still shows a level for a model with no reasoning knob');
     await assertNoViolations('thinking (the 400 fallback)');
     console.log(
-      'thinking: OK — a chat on Default sent no reasoning field and no marker, picking High put reasoning_effort:high on the next turn and marked the transcript "thinking: high" without claiming a model swap, Off sent "none" rather than dropping the field, the title call ran at the model\'s floor, a backend that answers 400 to the field was detected once, re-sent immediately without it, explained in the panel and remembered so the next turn cost one request, the level survived a reload, the chip in the chat bar carried the level whenever it was not Default and the control lived inside the model dropdown with no help sentence, and a model with no reasoning knob hid the control entirely, zero invalid requests',
+      'thinking: OK — a chat on Default sent no reasoning field and no marker, picking High put reasoning_effort:high on the next turn and marked the transcript "thinking: high" without claiming a model swap, Off sent "none" rather than dropping the field, the title call ran at the model\'s floor, a backend that answers 400 to the field was detected once, re-sent immediately without it, explained in the panel and remembered so the next turn cost one request, the level survived a reload, the chip in the composer carried the level whenever it was not Default and the control lived inside the model dropdown with no help sentence, and a model with no reasoning knob hid the control entirely, zero invalid requests',
     );
   } finally {
     await b.close();
@@ -4680,6 +4658,7 @@ async function modelsFlow() {
     if (JSON.stringify(again.connections) !== JSON.stringify(migrated.connections)) fail('reloading the panel changed the migrated connections');
 
     // --- 2. providers in Settings --------------------------------------------------
+    await openMore(panel);
     await panel.locator('[data-action="settings"]').click();
     await panel.locator('[data-testid="providers"]').waitFor({ timeout: 15_000 });
     const legacyCard = panel.locator('[data-testid="provider-card"][data-connection="legacy"]');
@@ -4797,17 +4776,17 @@ async function modelsFlow() {
 
     // --- 6. a swap DURING a run ------------------------------------------------------
     await sendPrompt(panel, MODELS.turns[2].prompt);
-    // The one button reads Stop while the run is going and nothing is typed; it becomes Queue the
-    // moment there is something to send (checked below).
+    // The one button reads Stop while the run is going and nothing is typed; it becomes Send the
+    // moment there is something to say (checked below).
     await panel.locator('.composer .cbtn.send[data-mode="stop"]').waitFor({ timeout: 10_000 });
     await waitForRequests('models-3', 1);
     await pickModel(panel, 'legacy', 'demo-mini');
     const note = panel.locator('[data-testid="model-note"]');
     await note.waitFor({ timeout: 5_000 });
     if (!/next turn/i.test((await note.textContent()) ?? '')) fail(`a mid-run swap says ${JSON.stringify(await note.textContent())}`);
-    // Queued behind the run, after the swap: it must use the model selected when IT starts.
+    // Sent during the run, after the swap: it steers, and must go to the newly selected model.
     await panel.locator('textarea').fill(MODELS.turns[3].prompt);
-    await panel.locator('.composer .cbtn.send[data-mode="queue"]').waitFor({ timeout: 5_000 });
+    await panel.locator('.composer .cbtn.send[data-mode="send"]').waitFor({ timeout: 5_000 });
     await panel.locator('.composer .cbtn.send').click();
     await panel.locator('.messages .msg.assistant', { hasText: MODELS.turns[3].done }).waitFor({ timeout: 90_000 });
     await panel.locator('.composer .cbtn.send[data-mode="send"]').waitFor({ timeout: 30_000 });
@@ -4836,6 +4815,7 @@ async function modelsFlow() {
 
     // --- 8. the chat's provider is removed ---------------------------------------------
     await pickModel(panel, altId, 'alt-small');
+    await openMore(panel);
     await panel.locator('[data-action="settings"]').click();
     const doomed = panel.locator(`[data-testid="provider-card"][data-connection="${altId}"]`);
     await doomed.locator('[data-testid="provider-toggle"]').click();
@@ -4884,10 +4864,10 @@ async function modelsFlow() {
     });
     if (!narrow.pop || narrow.pop.left < 0 || narrow.pop.right > 320) fail(`at 320px the popover spans ${narrow.pop?.left}–${narrow.pop?.right}`);
     if (narrow.pop.top < (narrow.bar?.bottom ?? 0) - 1) fail(`at 320px the popover's top (${narrow.pop.top}) runs under the tab bar (${narrow.bar?.bottom})`);
-    if (narrow.pop.top < narrow.button.bottom - 1) fail('the popover does not open downward from the chip in the chat bar');
+    if (narrow.pop.bottom > narrow.button.top + 1) fail('the popover does not open upward from the chip in the composer');
     if (narrow.pop.bottom > PANEL.height) fail(`the popover runs off the bottom of the panel (${narrow.pop.bottom})`);
     if (narrow.button.right > 320 || narrow.button.left < 0) fail(`at 320px the picker chip spans ${narrow.button.left}–${narrow.button.right}`);
-    if (narrow.button.top < (narrow.bar?.bottom ?? 0) - 1) fail('the picker chip is not in the chat bar under the tab bar');
+    if (!(await panel.locator('.composer [data-testid="model-button"]').count())) fail('the picker chip is not in the composer');
     if (narrow.composerOverflows || narrow.pageOverflows || narrow.popClips) fail(`at 320px something overflows sideways: ${JSON.stringify(narrow)}`);
     if (Math.round(narrow.bar.top) !== 0) fail('at 320px the tab bar has moved');
     await panel.keyboard.press('Escape');
@@ -4924,6 +4904,7 @@ async function modelsFlow() {
       },
       [`${CONTROL_BASE}/codex`],
     );
+    await openMore(panel);
     await panel.locator('[data-action="settings"]').click();
     const gptCard = panel.locator('[data-testid="provider-card"][data-connection="mock-chatgpt"]');
     await gptCard.waitFor({ timeout: 10_000 });
@@ -5260,7 +5241,7 @@ async function composerFlow() {
           }
           return bands.length;
         };
-        return { composerRow: rowsOf('.composer-row'), chatbar: rowsOf('.chatbar') };
+        return { composerRow: rowsOf('.composer-row'), chatbar: rowsOf('.chat-slot .chatbar') };
       });
       if (wrapped.composerRow !== 1) fail(`at ${width}px the composer row wrapped onto ${wrapped.composerRow} rows`);
       if (wrapped.chatbar !== 1) fail(`at ${width}px the chat bar wrapped onto ${wrapped.chatbar} rows`);
@@ -5622,9 +5603,9 @@ async function resumeFlow() {
     await panel.locator('.activity').waitFor({ timeout: 6_000 }).catch(() => {});
     if (!(await panel.locator('.activity').count())) fail('d. the reopened panel showed no activity line for a run that was still going');
     if (!(await panel.locator('.composer .cbtn.send[data-mode="stop"]').count())) fail('d. the reopened panel offered no Stop for a run that was still going');
-    // One button: Stop with nothing typed, Queue the moment there is something to send.
+    // One button: Stop with nothing typed, Send (which steers) the moment there is something to say.
     await panel.locator('textarea').fill('still going?');
-    if ((await panel.locator('.composer .cbtn.send').getAttribute('data-mode')) !== 'queue') fail('d. the reopened panel offered Send, not Queue, for a run that was still going');
+    if ((await panel.locator('.composer .cbtn.send').getAttribute('data-mode')) !== 'send') fail('d. the reopened panel offered no Send for a run that was still going');
     await panel.locator('textarea').fill('');
     // …and it already has what happened while it was closed.
     let rowsD = await toolRows(panel);

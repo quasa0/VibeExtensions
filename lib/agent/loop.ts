@@ -105,6 +105,11 @@ export interface AgentInput {
    * of waiting for the step to finish. Omitted, a message joins at the next step boundary.
    */
   steer?: () => AbortSignal;
+  /**
+   * Whether the waiting message was sent on a different model or thinking level than this run's.
+   * The run then ends where it is, and the caller starts a new one for that message.
+   */
+  swapped?: () => Promise<boolean>;
   env: AgentEnv;
   emit: (e: AgentEventBody) => void;
   signal: AbortSignal;
@@ -564,6 +569,10 @@ export async function runAgent(input: AgentInput): Promise<RunOutcome> {
           // unfinished tool call, and go again with the new message. A fresh step budget: the
           // person is directing the run, so it is not running away on its own.
           if (partial.trim()) messages.push({ role: 'assistant', content: [{ type: 'text', text: partial }] });
+          if (await input.swapped?.()) {
+            ranOut = false;
+            break;
+          }
           i = -1;
           continue;
         }
@@ -677,7 +686,8 @@ export async function runAgent(input: AgentInput): Promise<RunOutcome> {
       if (wrapUp) results.push({ type: 'text', text: wrapUp });
 
       // Anything the user typed meanwhile joins this message, after the tool results.
-      const queued = signal.aborted ? [] : input.pullQueued();
+      const swapped = !signal.aborted && ((await input.swapped?.()) ?? false);
+      const queued = signal.aborted || swapped ? [] : input.pullQueued();
       for (const q of queued) {
         // The message rides back with the tool results, images and all. Its pictures go in
         // before its text for the same reason a fresh turn's do.
@@ -691,7 +701,7 @@ export async function runAgent(input: AgentInput): Promise<RunOutcome> {
       messages.push({ role: 'user', content: results });
       // Every call in this step has its result, so the conversation is whole again: keep it.
       await checkpoint();
-      if (signal.aborted) {
+      if (signal.aborted || swapped) {
         ranOut = false;
         break;
       }

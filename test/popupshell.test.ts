@@ -91,7 +91,7 @@ test('the compact shell is a different tree only in compact', () => {
   const shellCtx = readFileSync(root + 'entrypoints/sidepanel/shell.ts', 'utf8');
   assert.match(shellCtx, /PANEL_SHELL: Shell = \{ compact: false/);
   assert.match(app, /const compact = surface === 'popup' && layout === 'compact';/);
-  assert.match(app, /compact \? \{ compact, barSlot, sheetHost \} : PANEL_SHELL/);
+  assert.match(app, /compact \? \{ compact, barSlot, menuSlot: null, sheetHost \}/);
   const sheet = readFileSync(root + 'entrypoints/sidepanel/components/Sheet.tsx', 'utf8');
   // A sheet with nowhere to be portalled (any shell but compact) renders nothing.
   assert.match(sheet, /if \(!sheetHost\) return null;/);

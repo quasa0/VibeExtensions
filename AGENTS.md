@@ -1,10 +1,10 @@
 # Project instructions
 
-## Interface design: the Vercel visual system
+## Interface design: after T3 Code
 
-The interface follows the Vercel visual system (https://vercel.com/design.md), applied on 2026-12-05. It supersedes the BBS Underground and Volt OS UI direction. Monochrome first. Geist and Geist Mono, bundled from `@fontsource`. No gradients, glows, shadows, pixel type, tracked uppercase labels or coloured side rails. Colour appears only for state, action and data, and always with a word or a shape. `entrypoints/sidepanel/tokens.css` holds the tokens, and `test/contrast.test.ts` enforces the contrast ratios and these bans. Read [docs/branding.md](docs/branding.md) for what still stands from the old brand: the icon and the banner artwork are unchanged.
+The side panel follows T3 Code's default theme and chat layout (applied 2026-12-07, replacing the Vercel system). One header row: chat switcher, site, new chat, Mods, "…" menu. One rounded composer holding the text box, the "+" menu, the model picker and the send button. The draft is a one-line drawer on the composer and owns Try, Save and Export. System font, black canvas, one blue for the primary action, two shadows (`--shadow-composer`, `--shadow-pop`), no gradients or glows. Chrome-level styles are in `entrypoints/sidepanel/shell.css`, tokens in `tokens.css`, and `test/contrast.test.ts` enforces them. Do not add T3's name or branding.
 
-Do not put the Vercel logo, wordmark or authorship shell in the extension. The system is applied as a design language only.
+Never queue a chat message. A message sent during a run steers it immediately (`lib/agent/loop.ts`, `steer`).
 
 ## Every change goes through a pull request
 
