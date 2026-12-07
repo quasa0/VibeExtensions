@@ -97,8 +97,14 @@ export interface AgentInput {
    * and simply continues, so the prompt is never sent twice and no finished tool runs again.
    */
   turn: UserTurn | null;
-  /** Messages the user sent while this run was in progress. Drained between model calls. */
+  /** Messages the user sent while this run was in progress. Drained before every model call. */
   pullQueued: () => UserTurn[];
+  /**
+   * A signal that fires when the user sends a message mid-run. Asked for afresh before each model
+   * call. It cuts the reply short (and any wait), so the new message steers the run at once instead
+   * of waiting for the step to finish. Omitted, a message joins at the next step boundary.
+   */
+  steer?: () => AbortSignal;
   env: AgentEnv;
   emit: (e: AgentEventBody) => void;
   signal: AbortSignal;
@@ -331,6 +337,16 @@ function lastTestSince(messages: Msg[]): ProposalContext['lastTest'] {
   return undefined;
 }
 
+/** AbortSignal.any, which Safari only has from 17.4. */
+function anySignal(...signals: AbortSignal[]): AbortSignal {
+  const any = new AbortController();
+  for (const s of signals) {
+    if (s.aborted) any.abort(s.reason);
+    else s.addEventListener('abort', () => any.abort(s.reason), { once: true, signal: any.signal });
+  }
+  return any.signal;
+}
+
 export async function runAgent(input: AgentInput): Promise<RunOutcome> {
   const { settings, env, emit, signal } = input;
   const provider = input.provider ?? createProvider(settings);
@@ -372,6 +388,13 @@ export async function runAgent(input: AgentInput): Promise<RunOutcome> {
   // still has the user's message in the saved conversation, so Resume needs nothing resent.
   await checkpoint();
 
+  // Whether a run_script has completed since the last proposal, which is what propose_mod's
+  // "test it first" check reads. Held here rather than derived from the message history, because
+  // by the time the history is stored a tool result is provider-neutral text.
+  const ctx: ProposalContext = input.turn
+    ? { testedSinceProposal: false, userText: input.turn.text }
+    : { testedSinceProposal: testedSinceProposal(messages), userText: lastUserText(messages), lastTest: lastTestSince(messages) };
+
   try {
     await loop();
   } catch (e) {
@@ -404,18 +427,19 @@ export async function runAgent(input: AgentInput): Promise<RunOutcome> {
     await Promise.resolve(input.onCompacted?.(messages)).catch(() => {});
   }
 
+  /** A mid-run message has entered the conversation. */
+  function accept(turn: UserTurn) {
+    ctx.userText = turn.text;
+    emit({ type: 'accepted', id: turn.id });
+    noteDroppedAttachments(turn);
+  }
+
   async function loop() {
     // Page reads since the model last ran or proposed anything. The prompt's read budget is only a
     // rule until something in the conversation contradicts the model when it breaks it; this is
     // that something. Per turn, reset by run_script or propose_mod, and charged by the size of what
     // each read returned (lib/agent/budget.ts), so cheap lookups do not cost like full pages.
     let reads = NO_READS;
-    // Whether a run_script has completed since the last proposal, which is what propose_mod's
-    // "test it first" check reads. Held here rather than derived from the message history, because
-    // by the time the history is stored a tool result is provider-neutral text.
-    const ctx: ProposalContext = input.turn
-      ? { testedSinceProposal: false, userText: input.turn.text }
-      : { testedSinceProposal: testedSinceProposal(messages), userText: lastUserText(messages), lastTest: lastTestSince(messages) };
     // How much this turn has waited (lib/agent/wait.ts). Waiting is neither a read nor an act, so
     // it has its own counter: it must not trip the read budget (polling was the problem wait_for
     // exists to remove, and charging for the fix would push the model straight back to polling),
@@ -441,6 +465,20 @@ export async function runAgent(input: AgentInput): Promise<RunOutcome> {
       }
       // The panel's activity line is driven entirely by these: it has no other way to tell a model
       // that is thinking from one that has hung.
+      // Taken BEFORE the drain below, with nothing awaited between them: a message either is
+      // drained now or fires this signal, never neither.
+      const steered = input.steer?.() ?? new AbortController().signal;
+      const live = anySignal(signal, steered);
+      const late = input.pullQueued();
+      if (late.length) {
+        const parts = late.flatMap((q) => turnParts(q, null, true, draft(), installed()));
+        const last = messages[messages.length - 1];
+        // Joined to a user message that is already last, so the roles keep alternating.
+        if (last?.role === 'user') messages[messages.length - 1] = { ...last, content: [...last.content, ...parts] };
+        else messages.push({ role: 'user', content: parts });
+        for (const q of late) accept(q);
+        await checkpoint();
+      }
       const modelStatus = () => emit({ type: 'status', phase: 'model', detail: i === 0 ? 'waiting for model' : 'continuing', iteration: i + 1 });
       modelStatus();
       // The model request, and only the model request, is retried (lib/agent/retry.ts). Nothing
@@ -450,9 +488,13 @@ export async function runAgent(input: AgentInput): Promise<RunOutcome> {
       // not part of the conversation, and the retry streams its own from the start, so the panel is
       // told to take those characters back before it sees the same sentence again.
       let streamed = 0;
+      // The same text, kept so that a steered-away reply stays in the conversation as far as the
+      // user read it.
+      let partial = '';
       const sendOnce = () => withRetry(
         () => {
           streamed = 0;
+          partial = '';
           return provider.chat({
             system: SYSTEM_PROMPT,
             messages,
@@ -460,9 +502,10 @@ export async function runAgent(input: AgentInput): Promise<RunOutcome> {
             // is often the one making this very call, and the next step's tool list should already
             // say so.
             tools: toolsFor(input.canSeeImages?.() ?? true),
-            signal,
+            signal: live,
             callbacks: {
               onText: (delta) => {
+                partial += delta;
                 streamed += delta.length;
                 emit({ type: 'text', delta });
               },
@@ -473,12 +516,13 @@ export async function runAgent(input: AgentInput): Promise<RunOutcome> {
           });
         },
         {
-          signal,
+          signal: live,
           policy: input.retry?.policy,
           deps: input.retry?.deps,
           onAttemptFailed: () => {
             if (streamed) emit({ type: 'text_discard', chars: streamed });
             streamed = 0;
+            partial = '';
           },
           onRetry: (n) =>
             emit({
@@ -514,7 +558,16 @@ export async function runAgent(input: AgentInput): Promise<RunOutcome> {
       try {
         res = await sendOnce();
       } catch (e) {
-        if (signal.aborted || !isContextLengthError(e)) throw e;
+        if (signal.aborted) throw e;
+        if (steered.aborted) {
+          // The user sent something while the model was replying. Keep what they saw, drop any
+          // unfinished tool call, and go again with the new message. A fresh step budget: the
+          // person is directing the run, so it is not running away on its own.
+          if (partial.trim()) messages.push({ role: 'assistant', content: [{ type: 'text', text: partial }] });
+          i = -1;
+          continue;
+        }
+        if (!isContextLengthError(e)) throw e;
         // What the provider just proved: this history does not fit. Believe the measurement over
         // the setting — the estimate is what it is, and the window is at most what did not fit —
         // and aim comfortably under it so the reply has somewhere to go.
@@ -580,9 +633,15 @@ export async function runAgent(input: AgentInput): Promise<RunOutcome> {
       let waitedMs = 0;
       const charged: ReadCall[] = [];
       for (const call of calls) {
+        // Steered: what has not started does not start. A proposal still lands, because it is the
+        // finished work and it touches no page.
+        if (steered.aborted && call.name !== 'propose_mod') {
+          results.push({ type: 'tool_result', toolCallId: call.id, content: [{ type: 'text', text: 'Not run: the user sent a new message first.' }], isError: true });
+          continue;
+        }
         emit({ type: 'tool_call', id: call.id, name: call.name, input: call.input });
         emit({ type: 'status', phase: 'tool', tool: call.name, detail: describeCall(call.name, call.input), iteration: i + 1 });
-        const r = await executeTool(call.name, call.input, env, emit, ctx, signal, input.onProposal, input.onOpenMod);
+        const r = await executeTool(call.name, call.input, env, emit, ctx, live, input.onProposal, input.onOpenMod);
         emit({ type: 'tool_result', id: call.id, summary: summarize(r.content), isError: !!r.isError });
         // Late errors ride on whichever tool result comes next, taken after the tool ran so an
         // error its wait or its own run provoked is not held back a whole step. The panel's summary
@@ -620,15 +679,14 @@ export async function runAgent(input: AgentInput): Promise<RunOutcome> {
       // Anything the user typed meanwhile joins this message, after the tool results.
       const queued = signal.aborted ? [] : input.pullQueued();
       for (const q of queued) {
-        // A queued message rides back with the tool results, images and all. Its pictures go in
+        // The message rides back with the tool results, images and all. Its pictures go in
         // before its text for the same reason a fresh turn's do.
         //
         // The draft is read again here, not captured at the top of the turn: a proposal made two
         // steps ago has already become the current version, and a queued "make it bigger" is about
         // that version.
         results.push(...turnParts(q, null, true, draft(), installed()));
-        emit({ type: 'accepted', id: q.id });
-        noteDroppedAttachments(q);
+        accept(q);
       }
       messages.push({ role: 'user', content: results });
       // Every call in this step has its result, so the conversation is whole again: keep it.

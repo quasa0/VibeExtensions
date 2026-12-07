@@ -7,9 +7,9 @@
 // injected into A's model conversation, and Stop in B aborted A. This map is the fix: the port is
 // only a transport, and every run is owned by its chat id.
 //
-// Different chats may run at the same time (they are on different tabs). Within one chat the
-// behaviour is unchanged: a second message while a run is going is queued and handed to the model
-// between tool calls.
+// Different chats may run at the same time (they are on different tabs). Within one chat a second
+// message while a run is going STEERS it: the message is held in `queue` only for the instant it
+// takes the loop to cut the reply short and pick it up.
 import type { UserTurn } from './types';
 
 export interface Session {
@@ -18,6 +18,8 @@ export interface Session {
   running: boolean;
   queue: UserTurn[];
   controller: AbortController | null;
+  /** Fires when a message arrives mid-run. Replaced once it has fired. */
+  steer: AbortController;
 }
 
 export class SessionMap {
@@ -35,22 +37,29 @@ export class SessionMap {
       if (!existing.running) existing.tabId = tabId;
       return existing;
     }
-    const fresh: Session = { tabId, running: false, queue: [], controller: null };
+    const fresh: Session = { tabId, running: false, queue: [], controller: null, steer: new AbortController() };
     this.sessions.set(chatId, fresh);
     return fresh;
   }
 
   /**
-   * Decide what a 'send' does for this chat: start a run now, or queue behind the one in flight.
+   * Decide what a 'send' does for this chat: start a run now, or steer the one in flight.
    * Returns the session either way so the caller can start the run it was told to start.
    */
   accept(chatId: string, tabId: number, turn: UserTurn): { session: Session; start: boolean } {
     const session = this.ensure(chatId, tabId);
     if (session.running) {
       session.queue.push(turn);
+      session.steer.abort();
       return { session, start: false };
     }
     return { session, start: true };
+  }
+
+  /** The signal for the next model call: unfired until another message arrives. */
+  steerSignal(session: Session): AbortSignal {
+    if (session.steer.signal.aborted) session.steer = new AbortController();
+    return session.steer.signal;
   }
 
   /**

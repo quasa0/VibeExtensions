@@ -332,9 +332,69 @@ test('a message queued during the run still joins the conversation after a retry
   const { args, events } = input(provider, fakeEnv().env, { pullQueued: () => queue.splice(0) });
   const out = await runAgent(args);
   assert.equal(out.failure, undefined);
-  assert.ok(textOf(requests[2]![requests[2]!.length - 1]!).includes('QUEUED-MARKER'));
+  assert.ok(textOf(requests[0]![requests[0]!.length - 1]!).includes('QUEUED-MARKER'), 'it goes with the very next request');
   assert.deepEqual(events.filter((e) => e.type === 'accepted').map((e) => (e.type === 'accepted' ? e.id : '')), ['t1', 'q1']);
   assertValid(out.messages, 'with a queued message');
+});
+
+// ---------------------------------------------------------------------------
+// Steering: a message sent mid-run interrupts, it does not wait its turn
+// ---------------------------------------------------------------------------
+
+test('a message sent while the model is replying cuts the reply short and is answered at once', async () => {
+  const queue: { id: string; text: string }[] = [];
+  const steer = new AbortController();
+  let current = steer;
+  const requests: Msg[][] = [];
+  const provider: Provider = {
+    async chat({ messages, callbacks, signal }) {
+      requests.push(structuredClone(messages));
+      if (requests.length > 1) {
+        callbacks.onText('Blue it is.');
+        return { content: [{ type: 'text', text: 'Blue it is.' }], stopReason: 'end_turn' };
+      }
+      callbacks.onText('I will make it re');
+      return new Promise((_, reject) => {
+        signal!.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+        queue.push({ id: 'q1', text: 'make it blue STEER-MARKER' });
+        current.abort();
+      });
+    },
+  };
+  const { args, events } = input(provider, fakeEnv().env, {
+    pullQueued: () => queue.splice(0),
+    steer: () => (current.signal.aborted ? (current = new AbortController()) : current).signal,
+  });
+  const out = await runAgent(args);
+  assert.equal(out.failure, undefined);
+  assert.equal(requests.length, 2);
+  assert.equal(textOf(requests[1]![requests[1]!.length - 2]!), 'I will make it re', 'what the user read is kept');
+  assert.ok(textOf(requests[1]![requests[1]!.length - 1]!).includes('STEER-MARKER'));
+  assert.ok(!events.some((e) => e.type === 'text_discard'), 'nothing is taken off the screen');
+  assertValid(out.messages, 'after steering');
+});
+
+test('tool calls that have not started are skipped when a message arrives, and still get results', async () => {
+  const queue: { id: string; text: string }[] = [];
+  let current = new AbortController();
+  const { provider, requests } = fakeProvider([reply('Looking.', [call('c1', 'get_page'), call('c2', 'get_page')]), reply('Done.')]);
+  const { env } = fakeEnv();
+  const { args } = input(provider, env, {
+    pullQueued: () => queue.splice(0),
+    steer: () => (current.signal.aborted ? (current = new AbortController()) : current).signal,
+    emit: (e) => {
+      if (e.type === 'tool_call' && e.id === 'c1') {
+        queue.push({ id: 'q1', text: 'never mind STEER-MARKER' });
+        current.abort();
+      }
+    },
+  });
+  const out = await runAgent(args);
+  const results = resultsIn(out.messages);
+  assert.equal(results.length, 2);
+  assert.ok(JSON.stringify(results[1]).includes('Not run'));
+  assert.ok(textOf(requests[1]![requests[1]!.length - 1]!).includes('STEER-MARKER'));
+  assertValid(out.messages, 'after skipping a tool');
 });
 
 // ---------------------------------------------------------------------------

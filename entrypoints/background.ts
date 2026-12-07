@@ -820,6 +820,7 @@ async function runChat(chatId: string, tabId: number, turn: UserTurn | null): Pr
       history,
       turn,
       pullQueued: () => session.queue.splice(0),
+      steer: () => sessions.steerSignal(session),
       // test_mod needs the draft (its kept header, its link to an installed mod), which only this
       // closure has; `artifact` is read at call time, so a test after open_mod tests that mod.
       env: { ...envForTab(session.tabId), testMod: (code, reload, sig) => testModInTab(session.tabId, code, reload, artifact, sig) },

@@ -127,9 +127,11 @@ export function reduceItems(items: ChatItem[], event: AgentEventBody): ChatItem[
       return items;
     }
     case 'accepted': {
-      // The message has entered the model conversation, so it is no longer merely queued.
-      if (!items.some((it) => it.kind === 'user' && it.id === event.id && it.queued)) return items;
-      return items.map((it) => (it.kind === 'user' && it.id === event.id ? { ...it, queued: false } : it));
+      // The message has entered the model conversation. A mid-run one moves to the end: whatever
+      // the old reply still had in flight stays above it, and the answer to it starts below.
+      const sent = items.find((it): it is Extract<ChatItem, { kind: 'user' }> => it.kind === 'user' && it.id === event.id && it.queued === true);
+      if (!sent) return items;
+      return [...items.filter((it) => it !== sent), { ...sent, queued: false }];
     }
     case 'unqueued': {
       // The run was stopped before this message was sent: its bubble goes away.
