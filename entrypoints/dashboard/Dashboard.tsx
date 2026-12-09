@@ -175,9 +175,9 @@ export function Dashboard() {
 
         <div className="overview" data-testid="overview">
           <Stat n={`${o.modsEnabled}/${o.modsTotal}`} k="mods enabled" />
-          <Stat n={String(o.chatsLive)} k="chats live" />
-          <Stat n={String(o.chatsArchived)} k="chats archived" />
-          <Stat n={String(o.sitesCustomised)} k="sites customised" />
+          <Stat n={String(o.chatsLive)} k={o.chatsLive === 1 ? 'chat live' : 'chats live'} />
+          <Stat n={String(o.chatsArchived)} k={o.chatsArchived === 1 ? 'chat archived' : 'chats archived'} />
+          <Stat n={String(o.sitesCustomised)} k={o.sitesCustomised === 1 ? 'site customised' : 'sites customised'} />
         </div>
 
         <div className="overview-notes">
@@ -193,10 +193,6 @@ export function Dashboard() {
               <span className="muted">reading settings</span>
             )}
           </span>
-          <span className="sep">·</span>
-          <button className="linklike" onClick={() => go('settings')}>
-            Settings
-          </button>
         </div>
 
         {usStatus && !usStatus.available && <div className="notice" style={{ marginBottom: 16 }}>{usStatus.message}</div>}

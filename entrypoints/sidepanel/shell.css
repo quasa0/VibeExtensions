@@ -18,12 +18,19 @@
 }
 
 .chat-slot {
-  flex: 0 1 auto;
+  flex: 1 1 auto;
   min-width: 0;
   display: flex;
 }
 
+.app[data-surface='panel'] .tabs .header-back {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .chat-slot .chatbar {
+  flex: 1 1 auto;
+  width: 100%;
   min-width: 0;
   padding: 0;
   gap: 2px;
@@ -31,33 +38,68 @@
   border: 0;
 }
 
+.chatbar-spacer {
+  flex: 1 1 auto;
+  min-width: 4px;
+}
+
+.chat-switcher {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  border-radius: var(--r-field);
+  transition: background-color 120ms ease;
+}
+
+.chat-switcher:hover {
+  background: var(--surface-2);
+}
+
+.chat-switcher > .ico {
+  position: absolute;
+  right: 6px;
+  pointer-events: none;
+  color: var(--text-3);
+}
+
 .chat-slot .chatbar select {
   flex: 0 1 auto;
   field-sizing: content;
   appearance: none;
   min-width: 72px;
-  max-width: 230px;
+  max-width: 100%;
   height: 30px;
-  padding: 0 var(--sp-2);
+  padding: 0 24px 0 var(--sp-2);
   background: none;
   border: 0;
   border-radius: var(--r-field);
   font: var(--fw-label) var(--fs-label) / 1 var(--font-ui);
+  color: var(--text-1);
   text-overflow: ellipsis;
+  cursor: pointer;
 }
 
 .chat-slot .chatbar select:hover {
-  background: var(--surface-2);
+  background: none;
 }
 
 .chat-slot .chatbar input.rename {
+  flex: 1 1 auto;
   height: 30px;
 }
 
-.app[data-surface='panel'] .tabs .status {
-  font-family: var(--font-ui);
-  font-size: var(--fs-meta);
+.menu-site {
+  padding: 6px var(--sp-2);
+  margin-bottom: var(--sp-1);
+  border-bottom: 1px solid var(--border-card);
+  font: 400 var(--fs-meta) / 1.3 var(--font-mono);
   color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .header-title {
@@ -329,6 +371,62 @@
   text-overflow: ellipsis;
 }
 
+.tool-text {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.tool-verb {
+  flex: none;
+  color: var(--text-2);
+}
+
+.tool-detail {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-3);
+}
+
+.tool-detail.mono {
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+}
+
+.code-fold summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  list-style: none;
+  color: var(--text-2);
+  font: 400 var(--fs-meta) / 1.4 var(--font-ui);
+  padding: 3px 6px 3px 2px;
+  border-radius: 6px;
+  cursor: pointer;
+  user-select: none;
+  transition: color 120ms ease, background-color 120ms ease;
+}
+
+.code-fold summary::-webkit-details-marker {
+  display: none;
+}
+
+.code-fold summary:hover {
+  color: var(--text-1);
+  background: var(--surface-2);
+}
+
+.code-fold summary .ico:last-child {
+  transition: transform 150ms var(--ease-out);
+}
+
+.code-fold[open] summary .ico:last-child {
+  transform: rotate(180deg);
+}
+
 /* The state glyph: the tool's own icon, a spinner while it runs, an alert when it failed. */
 .messages .tool summary .dot,
 .messages .steps-fold summary .dot {
@@ -403,6 +501,20 @@
   max-width: 320px;
   text-align: center;
   color: var(--text-1);
+}
+
+.messages .empty-host {
+  display: inline-block;
+  margin-bottom: 10px;
+  padding: 2px 10px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  font: 400 var(--fs-meta) / 1.5 var(--font-mono);
+  color: var(--text-3);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .messages .empty-title {
@@ -555,6 +667,62 @@
   border-color: var(--border-strong);
 }
 
+.composer-attachments {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px 2px;
+}
+
+.composer-attachments .chip.ref {
+  margin: 0;
+  padding: 3px 8px;
+  border-radius: var(--r-pill);
+  border-color: var(--border-card);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: var(--fs-meta);
+}
+
+.composer-box .attach-strip {
+  gap: 8px;
+}
+
+.composer-box .attach {
+  width: 56px;
+  height: 56px;
+  max-width: 56px;
+  border-radius: 10px;
+  border-color: var(--border-card);
+  background: var(--surface-2);
+}
+
+.composer-box .attach img {
+  width: 100%;
+  height: 100%;
+  border-radius: 9px;
+  object-fit: cover;
+}
+
+.composer-box .attach .attach-size {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.composer-box .attach .attach-x {
+  top: -6px;
+  right: -6px;
+  width: 18px;
+  height: 18px;
+  border-color: var(--border-card);
+  background: var(--surface-1);
+}
+
 .composer:not(.compact) .composer-box textarea {
   flex: none;
   width: 100%;
@@ -591,10 +759,15 @@
 }
 
 .composer:not(.compact) .cbtn:hover:not(:disabled),
-.composer:not(.compact) .cbtn[aria-expanded='true'] {
+.composer:not(.compact) .cbtn[aria-expanded='true'],
+.composer:not(.compact) .cbtn.active {
   background: var(--surface-2);
   color: var(--text-1);
   box-shadow: none;
+}
+
+.composer:not(.compact) .cbtn.active {
+  color: var(--primary-text);
 }
 
 .composer:not(.compact) .cbtn:active:not(:disabled) {
@@ -625,9 +798,9 @@
 }
 
 .composer:not(.compact) .cbtn.send:disabled {
-  background: var(--btn-primary-bg);
-  color: var(--btn-primary-fg);
-  opacity: 0.35;
+  background: var(--surface-2);
+  color: var(--text-3);
+  opacity: 1;
 }
 
 .composer:not(.compact) .cbtn-label {
@@ -641,12 +814,16 @@
 /* The model, inside the composer: a ghost button whose list opens upward. */
 .composer-row .model-line {
   position: static;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
   min-width: 0;
 }
 
 .composer-row .model-button {
   border: 0;
-  height: 32px;
+  height: 30px;
+  padding: 0 8px;
   border-radius: 999px;
   color: var(--text-2);
 }
@@ -698,6 +875,31 @@
 .chat > .artifact .artifact-bar {
   padding: 4px 6px 4px var(--sp-3);
   min-height: 36px;
+}
+
+.chat > .artifact .artifact-chevron {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 6px;
+}
+
+.chat > .artifact .artifact-chevron:hover {
+  background: var(--surface-2);
+}
+
+.chat > .artifact .artifact-export {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.chat > .artifact .artifact-export-glyph {
+  display: none;
+  align-items: center;
+  justify-content: center;
 }
 
 .chat > .artifact .artifact-actions {
@@ -834,18 +1036,101 @@ button.btn.danger {
   opacity: 1;
 }
 
-/* Mods: tighter rows. */
+/* Mods: tighter T3-style list rows. */
+.mods-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.mods-toolbar .grow {
+  flex: 1;
+}
+
+.mods-import-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  font-size: var(--fs-meta);
+}
+
+.mods-import-btn .ico {
+  width: 14px;
+  height: 14px;
+}
+
+.mods-import-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
 .view .card {
   gap: var(--sp-2);
   padding: var(--sp-3) 14px;
 }
 
+.mod-head {
+  align-items: center;
+}
+
+.mod-title-wrap {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.mod-version {
+  font: 400 var(--fs-meta) / 1 var(--font-mono);
+  color: var(--text-3);
+}
+
+.mod-foot {
+  align-items: center;
+  gap: 6px;
+}
+
+.mod-export-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.mod-more {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-color: transparent;
+}
+
 .view .card button.btn {
-  padding: 6px 12px;
+  padding: 5px 11px;
+  font-size: var(--fs-meta);
+}
+
+.view .card button.btn.mod-more {
+  padding: 0;
 }
 
 .view .card .chip {
   font-size: var(--fs-meta);
+}
+
+.view .menu {
+  background: var(--surface-well);
+  border-color: var(--border-card);
+  box-shadow: var(--shadow-pop);
+}
+
+.view .menu-item:hover:not(:disabled),
+.view .menu-item:focus-visible {
+  background: var(--surface-2);
 }
 
 .chat > .artifact .artifact-actions {
@@ -870,7 +1155,7 @@ button.btn.danger {
   }
 
   .chat > .artifact .artifact-export-glyph {
-    display: inline;
+    display: inline-flex;
   }
 
   .chat > .artifact .artifact-bar {
@@ -887,9 +1172,9 @@ button.btn.danger {
   }
 }
 
-/* The old bar never shrank; in the header it must, or its new-chat button lands on the site name. */
+/* The old bar never shrank; in the header it fills the left side up to the right-side actions. */
 .chat-slot .chatbar {
-  flex: 0 1 auto;
+  flex: 1 1 auto;
 }
 
 /* activity.css loads with its component, after this file, so these need the extra class. */

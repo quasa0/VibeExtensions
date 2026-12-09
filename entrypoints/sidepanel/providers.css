@@ -10,11 +10,29 @@
   margin-bottom: var(--sp-5);
 }
 
+.providers-head-row {
+  align-items: center;
+  margin-bottom: var(--sp-1);
+}
+
+.providers-add-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  font-size: var(--fs-meta);
+}
+
+.providers-add-toggle .ico {
+  width: 14px;
+  height: 14px;
+}
+
 .providers-intro,
 .providers-none {
   margin: 0 0 var(--sp-3);
   font: 400 var(--fs-meta) / 1.5 var(--font-ui);
-  color: var(--text-2);
+  color: var(--text-3);
 }
 
 .providers-unavailable {
@@ -35,9 +53,8 @@
   gap: 0;
 }
 
-/* Open is marked by the edge, which is not transitioned, as well as by the caret turning. */
 .card.provider.open {
-  border-color: var(--primary);
+  border-color: var(--border-strong);
 }
 
 .provider-toggle {
@@ -86,7 +103,14 @@
 
 .provider-caret {
   flex: none;
-  color: var(--text-2);
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-3);
+  transition: transform 150ms var(--ease-out);
+}
+
+.provider-caret.open {
+  transform: rotate(180deg);
 }
 
 .provider-form {

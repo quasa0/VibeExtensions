@@ -392,9 +392,10 @@ export function App({ surface = 'panel' }: AppProps = {}) {
   }
 
   /*
-    The panel's header is one row, after T3 Code: the chat's title (a switcher), the page it acts
-    on, then new chat, Mods and "…". The chat fills the title and its half of the menu through the
-    shell's slots. On Mods and Settings the left side is a back button and the view's name.
+    The panel's header is one row, after T3 Code: the chat switcher on the left, then new chat,
+    Mods and "…" grouped on the right. The site host moves to the empty state and the "…" menu
+    instead of splitting the bar. On Mods and Settings the left side is a back button and the
+    view's name.
   */
   return (
     <ShellContext.Provider value={shell}>
@@ -403,34 +404,37 @@ export function App({ surface = 'panel' }: AppProps = {}) {
           {tab === 'chat' ? (
             <div className="chat-slot" ref={setBarSlot} />
           ) : (
-            <div className="tab-group">
+            <div className="tab-group header-back">
               <button type="button" className="icon-btn" data-view="chat" aria-label="Back to chat" title="Back to chat" onClick={() => setTab('chat')}>
                 <BackIcon />
               </button>
               <h1 className="header-title">{tab === 'mods' ? 'Mods' : 'Settings'}</h1>
             </div>
           )}
-          <span className="status" title={pageUrl || host}>
-            <span className="status-host">{tab === 'chat' ? host : ''}</span>
-          </span>
           <div className="tab-group actions">
-            <button
-              type="button"
-              className="icon-btn"
-              data-view="mods"
-              aria-current={tab === 'mods' ? 'page' : undefined}
-              aria-label="Mods"
-              title="Mods"
-              onClick={() => setTab('mods')}
-            >
-              <ModsIcon />
-              {updateCount > 0 && (
-                <span className="tab-badge" data-testid="mods-update-badge" aria-label={`, ${updateCount} update${updateCount === 1 ? '' : 's'} available`}>
-                  {updateCount}
-                </span>
-              )}
-            </button>
+            {tab !== 'mods' && (
+              <button
+                type="button"
+                className="icon-btn"
+                data-view="mods"
+                aria-label="Mods"
+                title="Mods"
+                onClick={() => setTab('mods')}
+              >
+                <ModsIcon />
+                {updateCount > 0 && (
+                  <span className="tab-badge" data-testid="mods-update-badge" aria-label={`, ${updateCount} update${updateCount === 1 ? '' : 's'} available`}>
+                    {updateCount}
+                  </span>
+                )}
+              </button>
+            )}
             <HeaderMenu>
+              {host && (
+                <div className="menu-site" title={pageUrl || host}>
+                  <span className="status-host">{host}</span>
+                </div>
+              )}
               <div ref={setMenuSlot} />
               <button
                 type="button"

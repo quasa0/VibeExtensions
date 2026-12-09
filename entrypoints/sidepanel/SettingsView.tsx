@@ -115,9 +115,7 @@ export function SettingsView({ onReviewNotice }: { onReviewNotice?: () => void }
           Name chats automatically
         </span>
         <span>
-          After the first reply, usermods asks the model that chat is using for a short name, with one
-          extra, small request per chat. Off, a chat keeps the first thing you typed as its name.
-          Renaming a chat yourself always sticks either way.
+          Titles each new chat after the first reply. Manual renames always stick.
         </span>
       </label>
 
@@ -132,9 +130,7 @@ export function SettingsView({ onReviewNotice }: { onReviewNotice?: () => void }
           Check installed mods for updates
         </span>
         <span>
-          At most once a day, usermods asks each installed script's update address whether there is
-          a newer version, and says so on its row. Nothing is ever installed until you review it and
-          press Install update.
+          Checks each mod's update URL daily. Nothing installs until you review and approve it.
         </span>
       </label>
 
@@ -172,12 +168,8 @@ export function SettingsView({ onReviewNotice }: { onReviewNotice?: () => void }
           }}
         />
         <span>
-          How much conversation to send the model before usermods compacts it: first by trimming old
-          page snapshots and tool output, then by summarising the earlier part of the chat. Lower is
-          cheaper and faster; higher keeps more of the chat in front of the model. One budget for
-          every provider: set it for the smallest context window you use. The smallest allowed is{' '}
-          {MIN_CONTEXT_BUDGET.toLocaleString('en-US')}, applied when you finish editing; leave it
-          empty for the default of {DEFAULT_CONTEXT_BUDGET.toLocaleString('en-US')}.
+          Compacts older snapshots and turns once a chat reaches this limit (min{' '}
+          {MIN_CONTEXT_BUDGET.toLocaleString('en-US')}, default {DEFAULT_CONTEXT_BUDGET.toLocaleString('en-US')}).
         </span>
       </label>
 
@@ -197,10 +189,7 @@ export function SettingsView({ onReviewNotice }: { onReviewNotice?: () => void }
           <option value="window">On every tab</option>
         </select>
         <span>
-          On this tab only is the default: the panel stays on the tab you opened it from and is
-          hidden on the others, coming back when you return. On every tab is Chrome's window-wide
-          panel, which follows you until you close it. Either way, closing is the ✕ in the panel's
-          own header. The toolbar icon opens it and cannot close it again.
+          Stay attached to the tab you opened it on, or follow you across every tab in the window.
         </span>
       </label>
 
@@ -222,7 +211,7 @@ export function SettingsView({ onReviewNotice }: { onReviewNotice?: () => void }
             <option key={t.value} value={t.value}>{t.label}</option>
           ))}
         </select>
-        <span>System follows this device, and is the default. The ◐ in the tab bar cycles the same setting.</span>
+        <span>Follows your system appearance by default. Also switchable from the header menu.</span>
       </label>
 
       <div className="row" style={{ marginTop: 'var(--sp-4)' }}>

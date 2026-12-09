@@ -220,6 +220,46 @@ export function toolRowTitle(name: string, input: Record<string, unknown>): stri
   return name;
 }
 
+const TOOL_VERBS: Record<string, [done: string, running: string]> = {
+  get_page: ['Read page', 'Reading page'],
+  find_elements: ['Found elements', 'Finding elements'],
+  get_styles: ['Checked styles', 'Checking styles'],
+  run_script: ['Ran script', 'Running script'],
+  test_mod: ['Tested mod', 'Testing mod'],
+  wait_for: ['Waited for', 'Waiting for'],
+  screenshot: ['Captured screenshot', 'Capturing screenshot'],
+  open_mod: ['Opened mod', 'Opening mod'],
+  propose_mod: ['Drafted mod', 'Drafting mod'],
+  try: ['Ran mod', 'Running mod'],
+};
+
+/**
+ * Human-readable parts for one tool row in the transcript work log, after T3 Code:
+ * a plain-English verb plus an optional target/detail (selector, wait condition, or description).
+ */
+export function humanToolRow(
+  name: string,
+  input: Record<string, unknown>,
+  running = false,
+): { verb: string; detail?: string; monoDetail?: boolean } {
+  const pair = TOOL_VERBS[name];
+  const verb = pair ? (running ? pair[1] : pair[0]) : name;
+  if (name === 'wait_for') {
+    const parsed = parseWaitInput(input);
+    return parsed.ok ? { verb, detail: waitConditionLabel(parsed.spec.condition), monoDetail: true } : { verb };
+  }
+  if (typeof input.description === 'string' && input.description.trim()) {
+    return { verb, detail: input.description.trim(), monoDetail: false };
+  }
+  if (typeof input.selector === 'string' && input.selector.trim()) {
+    return { verb, detail: input.selector.trim(), monoDetail: true };
+  }
+  if (typeof input.name === 'string' && input.name.trim()) {
+    return { verb, detail: input.name.trim(), monoDetail: false };
+  }
+  return { verb };
+}
+
 /**
  * How a wait's outcome reads as a status: a timeout is `waiting`, not `error`.
  *

@@ -29,7 +29,7 @@ export function DashboardIcon() {
   return <Icon><rect x="3" y="3" width="18" height="18" rx="3" /><path d="M3 9h18M9 21V9" /></Icon>;
 }
 export function ModsIcon() {
-  return <Icon><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><path d="M17.5 14v7M14 17.5h7" /></Icon>;
+  return <Icon><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></Icon>;
 }
 export function NewChatIcon() {
   return <Icon><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path d="M18.4 2.6a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4Z" /></Icon>;
@@ -72,6 +72,21 @@ export function BackIcon() {
 }
 export function ChevronDownIcon() {
   return <Icon size={14}><path d="m6 9 6 6 6-6" /></Icon>;
+}
+export function ChevronRightIcon() {
+  return <Icon size={14}><path d="m9 6 6 6-6 6" /></Icon>;
+}
+export function DownloadIcon() {
+  return <Icon size={15}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5M12 15V3" /></Icon>;
+}
+export function CrosshairIcon() {
+  return <Icon><circle cx="12" cy="12" r="8" /><path d="M12 2v4M12 18v4M2 12h4M18 12h4" /></Icon>;
+}
+export function ImageIcon() {
+  return <Icon><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21" /></Icon>;
+}
+export function CodeIcon() {
+  return <Icon size={14}><path d="m16 18 6-6-6-6M8 6l-6 6 6 6" /></Icon>;
 }
 
 // ---- transcript glyphs: one per tool, in T3 Code's work-log style (16px, 2px stroke) ----

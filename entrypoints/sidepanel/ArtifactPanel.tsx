@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { currentVersion, diffLines, lineCount, type Artifact } from '@/lib/artifact';
+import { ChevronDownIcon, ChevronRightIcon, DownloadIcon } from './components/icons';
 import './artifact.css';
 
 /**
@@ -116,7 +117,7 @@ export function ArtifactPanel({
               title={open ? 'Collapse the draft' : 'Show the draft, its versions and its diff'}
               data-testid="artifact-toggle"
             >
-              {open ? '▾' : '▸'}
+              {open ? <ChevronDownIcon /> : <ChevronRightIcon />}
             </button>
           )}
           {/* Each separator is named for the thing it precedes, so hiding that thing at a
@@ -159,7 +160,7 @@ export function ArtifactPanel({
           <button className="btn artifact-export" onClick={onExport} title="Download the current version as a .user.js file" aria-label="Export the draft as a .user.js file" data-testid="artifact-export">
             <span className="artifact-export-word">Export</span>
             <span className="artifact-export-glyph" aria-hidden="true">
-              ↓
+              <DownloadIcon />
             </span>
           </button>
         </div>
@@ -171,11 +172,15 @@ export function ArtifactPanel({
           a panel that only admits that when you expand it is a panel that lets you do it by
           accident. One line, collapsed or not. */}
       {editingModName && (
-        <div className="artifact-editing" data-testid="artifact-editing">
-          <span className="artifact-editing-label">Editing</span>
-          <span className="artifact-editing-name" title={editingModName}>
-            {editingModName}
+        <div className="artifact-editing" data-testid="artifact-editing" data-editing-mod={editingModName}>
+          <span className="artifact-editing-label">
+            {editingModName === current.name ? 'Editing installed mod' : 'Editing'}
           </span>
+          {editingModName !== current.name && (
+            <span className="artifact-editing-name" title={editingModName}>
+              {editingModName}
+            </span>
+          )}
           <span className="grow" />
           {detaching ? (
             <>
@@ -205,7 +210,7 @@ export function ArtifactPanel({
               title={`Stop editing “${editingModName}”. The next Save creates a separate mod and leaves that one alone.`}
               data-testid="artifact-detach"
             >
-              Save as a new mod instead
+              Save as new
             </button>
           )}
         </div>

@@ -32,6 +32,7 @@ export interface MenuItem {
   /** Shown beside the label, e.g. "⌘⇧K". Purely informative: the item does not bind the key. */
   shortcut?: string;
   disabled?: boolean;
+  danger?: boolean;
   title?: string;
   onSelect: () => void;
   testId?: string;
@@ -49,6 +50,7 @@ export function MenuButton({
   testId,
   action,
   placement = 'up',
+  align = 'left',
 }: {
   /** The trigger's accessible name; the visible part is `icon` and/or `children`. */
   label: string;
@@ -67,6 +69,7 @@ export function MenuButton({
    * card or a row (the mod's Export) opens down instead, from its button's left edge.
    */
   placement?: 'up' | 'down';
+  align?: 'left' | 'right';
 }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -184,13 +187,22 @@ export function MenuButton({
         {children}
       </button>
       {open && (
-        <div className={placement === 'down' ? 'menu down' : 'menu'} id={menuId} ref={menuRef} role="menu" aria-label={menuLabel ?? label} tabIndex={-1} onKeyDown={onMenuKeyDown} data-testid={testId ? `${testId}-menu` : undefined}>
+        <div
+          className={`menu${placement === 'down' ? ' down' : ''}${align === 'right' ? ' right' : ''}`}
+          id={menuId}
+          ref={menuRef}
+          role="menu"
+          aria-label={menuLabel ?? label}
+          tabIndex={-1}
+          onKeyDown={onMenuKeyDown}
+          data-testid={testId ? `${testId}-menu` : undefined}
+        >
           {items.map((item) => (
             <button
               key={item.id}
               type="button"
               role="menuitem"
-              className="menu-item"
+              className={`menu-item${item.danger ? ' danger' : ''}`}
               disabled={item.disabled}
               title={item.title}
               data-testid={item.testId}

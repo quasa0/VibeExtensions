@@ -1,5 +1,16 @@
 # Worklog
 
+## 2026-12-09 Full UI coherence pass across Chat, Mods, Settings, and Dashboard (main)
+
+Changed
+- Header: chat switcher now has a visible chevron; action icons (`New chat`, `Mods`, `…`) stay grouped on the right instead of split by a truncated hostname (host moved to the empty state pill and the `…` menu); `Mods` icon replaced with a clean 2×2 grid and hidden on the Mods view itself.
+- Transcript & draft: completed `propose_mod` tool rows right above their proposal card are suppressed to end the triple-stack; tool rows render human verbs (`Read page`, `Found elements`, `Checked styles`, etc.) via `humanToolRow`; draft drawer uses SVG chevron and download icons and stops repeating the mod name when editing an installed mod.
+- Composer & model picker: element refs and compact 56×56 image thumbnails sit inside `.composer-box`; `Point at element` and `Attach image` are direct one-click icon buttons (removing `New chat` from the composer); standalone Thinking pill sits next to the model pill; unified monochrome selection styling, SVG checkmarks, and ghost footer buttons in the model picker.
+- Mods, Settings, Dashboard: round pill toggle switches everywhere; Mods puts installed scripts first and tucks URL/file/Tampermonkey import behind `+ Import`, with slim rows and a `…` menu for Run once / Check for update / Delete; Settings trims prose essays, fixes outdated Theme help text, and tucks `Add provider` presets behind `+ Add provider` once configured; Dashboard fixes `1 chat archived` pluralization, removes the redundant Settings link, calms row actions, and aligns preview bubbles with the side panel.
+
+Verification
+- `npm run typecheck` clean, 1,318 unit tests pass (including contrast gate and new `humanToolRow` test), full Playwright smoke suite passes, all 33 screenshots regenerated and visually verified, production bundle built to `.output/chrome-mv3` (1.37 MB).
+
 ## 2026-12-09 More T3 Code chat UI: work-log rows, copy actions, empty state (main)
 
 Changed

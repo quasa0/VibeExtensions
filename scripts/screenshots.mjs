@@ -406,14 +406,14 @@ async function pickFromAddMenu(panel, item) {
   await panel.locator('[data-testid="composer-add-menu"]').waitFor({ state: 'detached', timeout: 5_000 });
 }
 
-/** Start the element picker from the composer, the way a user does: "+", then Point at element. */
+/** Start the element picker from the composer's dedicated button. */
 async function pointAtElement(panel) {
-  await pickFromAddMenu(panel, 'menu-point');
+  await panel.locator('[data-testid="composer-point"]').click();
 }
 
-/** The "+" menu's New chat. */
+/** Start a fresh chat from the header's New chat button. */
 async function clickNewChat(panel) {
-  await pickFromAddMenu(panel, 'menu-new-chat');
+  await panel.locator('.chatbar [data-action="new"]').click();
 }
 
 /** Send a message in the panel and wait for the proposal card. */
@@ -863,6 +863,7 @@ async function migrate(theme = 'dark') {
     await openSite(b.ctx, 'https://en.wikipedia.org/wiki/Common_kingfisher');
     await panel.waitForTimeout(800);
     await panel.locator('.tab-group [data-view="mods"]').click();
+    await panel.locator('[data-testid="mods-import-toggle"]').click();
     await panel.locator('.card', { hasText: 'Migrate from Tampermonkey' }).locator('button.btn', { hasText: 'Show' }).click();
     await panel.waitForTimeout(400);
     return await shot(panel, '06-migrate.png');
@@ -906,9 +907,11 @@ async function smoke() {
     }
 
     // The tools really ran against the page through the content script.
-    const tools = await panel.locator('.messages .tool summary').allTextContents();
-    for (const name of ['get_page', 'find_elements', 'get_styles', 'propose_mod']) {
-      if (!tools.some((t) => t.includes(name))) fail(`no ${name} row in the transcript (rows: ${tools.join(' | ')})`);
+    // Completed propose_mod is folded into its proposal card directly below, so inspect the
+    // page-inspection tools on the transcript rows via data-tool.
+    const tools = await panel.locator('.messages .tool').evaluateAll((els) => els.map((e) => e.getAttribute('data-tool') ?? ''));
+    for (const name of ['get_page', 'find_elements', 'get_styles']) {
+      if (!tools.includes(name)) fail(`no ${name} row in the transcript (tools: ${tools.join(' | ')})`);
     }
     // A failed call is a coral dot on its row, not a glyph in the text.
     const failed = await panel.locator('.messages .tool summary .dot.error').count();
@@ -1222,9 +1225,8 @@ async function waitFlow() {
     // the same dot a running row uses — never the coral error dot.
     const errorDots = await panel.locator('.messages .tool summary .dot.error').count();
     if (errorDots) fail(`${errorDots} wait row(s) were painted as errors; a timeout is a result, not a failure`);
-    const rows = await panel.locator('.messages .tool summary').allTextContents();
-    const waitRows = rows.filter((r) => r.includes('wait_for'));
-    if (waitRows.length !== 7) fail(`expected 7 wait_for rows in the transcript, got ${waitRows.length}: ${rows.join(' | ')}`);
+    const waitRows = await panel.locator('.messages .tool[data-tool="wait_for"] summary').allTextContents();
+    if (waitRows.length !== 7) fail(`expected 7 wait_for rows in the transcript, got ${waitRows.length}: ${waitRows.join(' | ')}`);
     // The row says WHAT was waited for, not just the tool name.
     if (!waitRows.some((r) => r.includes('.result'))) fail(`no transcript row named its condition: ${waitRows.join(' | ')}`);
     if (!waitRows.some((r) => r.includes('url '))) fail(`the url condition was not named in its row: ${waitRows.join(' | ')}`);
@@ -1633,12 +1635,13 @@ async function editModFlow() {
     // over itself, which is the confusion fromMod's savedVersion exists to prevent.
     if (!/update mod/i.test(bar)) fail(`a seeded draft must read as already saved: ${JSON.stringify(bar)}`);
 
-    // And it says what it is editing, in the collapsed state, before anything is expanded.
+    // And it says it is editing an installed mod, in the collapsed state, before anything is expanded.
     const editing = panel.locator('[data-testid="artifact-editing"]');
     if (!(await editing.count())) fail('the chat did not say which mod it is editing');
     const editingText = (await editing.innerText()) ?? '';
-    if (!/Editing/i.test(editingText) || !editingText.includes('Kingfisher Notes')) {
-      fail(`the editing line read ${JSON.stringify(editingText)}`);
+    const editingMod = await editing.getAttribute('data-editing-mod');
+    if (!/Editing/i.test(editingText) || editingMod !== 'Kingfisher Notes') {
+      fail(`the editing line read ${JSON.stringify(editingText)} (mod=${JSON.stringify(editingMod)})`);
     }
     if (!(await panel.locator('[data-testid="artifact-detach"]').count())) fail('the editing line offered no way to detach');
 
@@ -1689,8 +1692,8 @@ async function editModFlow() {
     // --- (d) The editing state is storage, not component state.
     await reloadPanel(panel);
     await panel.locator('[data-testid="artifact-editing"]').waitFor({ timeout: 25_000 });
-    const afterReload = (await panel.locator('[data-testid="artifact-editing"]').innerText()) ?? '';
-    if (!afterReload.includes('Kingfisher Notes')) fail(`after a reload the panel forgot what it is editing: ${JSON.stringify(afterReload)}`);
+    const afterReloadMod = await panel.locator('[data-testid="artifact-editing"]').getAttribute('data-editing-mod');
+    if (afterReloadMod !== 'Kingfisher Notes') fail(`after a reload the panel forgot what it is editing: ${JSON.stringify(afterReloadMod)}`);
     const barAfterReload = (await panel.locator('[data-testid="artifact"]').innerText()) ?? '';
     if (!/update mod/i.test(barAfterReload)) fail('after a reload the draft forgot it is linked to a mod');
 
@@ -1727,10 +1730,10 @@ async function editModFlow() {
     if (/THIS CHAT IS EDITING THIS ONE/.test(openTurn)) fail('a fresh chat was wrongly marked as already editing the mod');
 
     // open_mod ran, and the draft it produced is the installed mod at v1 with v2 proposed on top.
-    const openRow = panel.locator('.messages details', { hasText: 'open_mod' });
+    const openRow = panel.locator('.messages details[data-tool="open_mod"]');
     if (!(await openRow.count())) fail('the transcript has no open_mod row, so the model never adopted the mod');
-    const editing2 = (await panel.locator('[data-testid="artifact-editing"]').innerText()) ?? '';
-    if (!editing2.includes('Kingfisher Notes')) fail('after open_mod the chat did not say what it is editing');
+    const editing2Mod = await panel.locator('[data-testid="artifact-editing"]').getAttribute('data-editing-mod');
+    if (editing2Mod !== 'Kingfisher Notes') fail('after open_mod the chat did not say what it is editing');
 
     await panel.locator('[data-testid="artifact-save"]').click();
     await panel.locator('[data-testid="artifact-status"]', { hasText: 'Updated' }).waitFor({ timeout: 20_000 });
@@ -2082,7 +2085,7 @@ async function guardrails() {
 
     // The refused call is visible in the transcript as a failed tool row, which is how the user
     // sees that the agent corrected itself rather than silently doing the wrong thing.
-    const refused = await panel.locator('.messages details.tool.error summary', { hasText: 'propose_mod' }).count();
+    const refused = await panel.locator('.messages details.tool.error[data-tool="propose_mod"]').count();
     if (refused !== 1) fail(`expected 1 refused propose_mod row, got ${refused}`);
 
     // This flow is the one that most needs the check: a refused propose_mod is a tool ERROR, and
@@ -3933,15 +3936,11 @@ async function tabbarFlow({ capture = false } = {}) {
           if (!icon || icon.w < 12 || icon.h < 12) fail(`${at}: the ${expected} icon is missing or too small`);
         }
 
-        // --- The hostname is not sacrificed to make room ---------------------
-        const host = await visibleHostChars(panel);
-        if (host.text !== TABBAR_HOST) fail(`${at}: the bar shows host ${JSON.stringify(host.text)}`);
-        if (width >= 420 && !host.full) {
-          fail(`${at}: "${TABBAR_HOST}" is truncated (${host.shown} of ${host.text.length} chars) — it should fit whole here`);
-        }
-        if (width >= 360 && host.shown < 10) {
-          fail(`${at}: only ${host.shown} characters of "${TABBAR_HOST}" are legible; at least 10 are required`);
-        }
+        // --- The hostname lives in the empty state and the header menu, not splitting the bar ---
+        const menuHost = (await panel.locator('.header-pop .status-host').textContent())?.trim();
+        if (menuHost !== TABBAR_HOST) fail(`${at}: the menu shows host ${JSON.stringify(menuHost)}`);
+        const emptyHost = (await panel.locator('.empty-host').textContent())?.trim();
+        if (emptyHost !== TABBAR_HOST) fail(`${at}: the empty state shows host ${JSON.stringify(emptyHost)}`);
 
         if (capture && (width === 360 || width === 640)) {
           const file = path.join(TABBAR_SHOT_DIR, `tabbar-${theme}-${width}.png`);
@@ -4433,6 +4432,10 @@ async function waitForSaved(panel) {
 /** Add a provider from a preset in Settings, name it and point it somewhere. Returns its id. */
 async function addProvider(panel, preset, name, baseUrl) {
   const before = await panel.locator('[data-testid="provider-card"]').count();
+  const toggle = panel.locator('[data-testid="add-provider-toggle"]');
+  if ((await toggle.count()) && (await toggle.getAttribute('aria-expanded')) !== 'true') {
+    await toggle.click();
+  }
   await panel.locator(`[data-testid="add-provider"][data-preset="${preset}"]`).click();
   await panel.waitForFunction((n) => document.querySelectorAll('[data-testid="provider-card"]').length === n + 1, before, { timeout: 10_000 });
   const card = panel.locator('[data-testid="provider-card"].open');
@@ -5249,33 +5252,14 @@ async function composerFlow() {
     await panel.setViewportSize(PANEL);
     await panel.waitForTimeout(200);
 
-    // --- the "+" menu: keyboard, Escape, and the file input behind Attach image ------------
-    await panel.locator('[data-testid="composer-add"]').focus();
-    await panel.keyboard.press('Enter');
-    await panel.locator('[data-testid="composer-add-menu"]').waitFor({ timeout: 5_000 });
-    const menuA11y = await panel.evaluate(() => {
-      const btn = document.querySelector('[data-testid="composer-add"]');
-      const menu = document.querySelector('[data-testid="composer-add-menu"]');
-      return {
-        haspopup: btn?.getAttribute('aria-haspopup'),
-        expanded: btn?.getAttribute('aria-expanded'),
-        controls: !!btn?.getAttribute('aria-controls') && document.getElementById(btn.getAttribute('aria-controls')) === menu,
-        role: menu?.getAttribute('role'),
-        items: [...(menu?.querySelectorAll('[role="menuitem"]') ?? [])].map((m) => m.textContent?.trim()),
-        focusedFirst: document.activeElement === menu?.querySelector('[role="menuitem"]:not([disabled])'),
-      };
-    });
-    if (menuA11y.haspopup !== 'menu' || menuA11y.expanded !== 'true' || !menuA11y.controls || menuA11y.role !== 'menu') fail(`the "+" button is not a menu button: ${JSON.stringify(menuA11y)}`);
-    if (JSON.stringify(menuA11y.items) !== JSON.stringify(['Point at element', 'Attach image', 'New chat'])) fail(`the "+" menu offers ${JSON.stringify(menuA11y.items)}`);
-    if (!menuA11y.focusedFirst) fail('opening the "+" menu from the keyboard did not focus its first item');
-    await panel.keyboard.press('ArrowDown');
-    if ((await panel.evaluate(() => document.activeElement?.getAttribute('data-testid'))) !== 'menu-attach') fail('ArrowDown did not move to Attach image');
-    await panel.keyboard.press('Escape');
-    await panel.locator('[data-testid="composer-add-menu"]').waitFor({ state: 'detached', timeout: 5_000 });
-    if (!(await panel.evaluate(() => document.activeElement?.getAttribute('data-testid') === 'composer-add'))) fail('Escape did not return focus to the "+" button');
-    // Attach image opens the file chooser: the click reaches the hidden input as a user gesture.
+    // --- the composer action buttons: dedicated Attach image & Point at element ------------
+    const pointName = await accessibleName(panel, '[data-testid="composer-point"]');
+    if (!/Point at element/i.test(pointName)) fail(`Point at element button exposed ${JSON.stringify(pointName)}`);
+    const attachName = await accessibleName(panel, '[data-testid="composer-attach"]');
+    if (!/Attach image/i.test(attachName)) fail(`Attach image button exposed ${JSON.stringify(attachName)}`);
+    // Attach image opens the file chooser directly in one click.
     const chooser = panel.waitForEvent('filechooser', { timeout: 5_000 });
-    await pickFromAddMenu(panel, 'menu-attach');
+    await panel.locator('[data-testid="composer-attach"]').click();
     await chooser;
 
     // --- a draft that comes back at the height it was left -----------------------
@@ -5415,7 +5399,7 @@ function assertContinued(fail, label, request, prompt, toolsSoFar) {
 
 async function toolRows(panel) {
   return panel.locator('.messages .tool').evaluateAll((rows) =>
-    rows.map((r) => ({ title: r.querySelector('summary')?.textContent?.trim() ?? '', running: !!r.querySelector('.dot.running'), error: r.classList.contains('error') })),
+    rows.map((r) => ({ title: r.getAttribute('data-tool') || r.querySelector('summary')?.textContent?.trim() || '', running: !!r.querySelector('.dot.running'), error: r.classList.contains('error') })),
   );
 }
 

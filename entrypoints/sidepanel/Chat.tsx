@@ -14,9 +14,8 @@ import { ModPicker } from './components/ModPicker';
 import { IDLE_ACTIVITY, activityFromEvent, allDisconnected, withActivity, withoutActivity, type ChatActivity } from '@/lib/activity';
 import { putBlobs } from '@/lib/blobs';
 import { archivedChats, isArchived, liveChats, loadItems, pickChatToShow, relativeTime, saveItems, titleFromText, type Chat as ChatRecord } from '@/lib/chats';
-import { ArchiveIcon, ArrowDownIcon, CheckIcon, ChevronDownIcon, CloseIcon, CopyIcon, DashboardIcon, DeleteIcon, EditModIcon, NewChatIcon, PlusIcon, RenameIcon, SendIcon, StopIcon, UnarchiveIcon } from './components/icons';
+import { ArchiveIcon, ArrowDownIcon, CheckIcon, ChevronDownIcon, CloseIcon, CodeIcon, CopyIcon, CrosshairIcon, DashboardIcon, DeleteIcon, EditModIcon, ImageIcon, NewChatIcon, PlusIcon, RenameIcon, SendIcon, StopIcon, UnarchiveIcon } from './components/icons';
 import { ToolGlyph } from './components/ToolGlyph';
-import { MenuButton } from './components/Menu';
 import { Sheet, SheetRow } from './components/Sheet';
 import { useShell } from './shell';
 import { SEND_LABEL, draftPill, foldToolRows, nextSheet, sendMode, stepsSummary, type ChatSheet, type SheetEvent } from '@/lib/compactshell';
@@ -28,7 +27,7 @@ import { ACCEPT_ATTR, MAX_IMAGES_PER_MESSAGE, capNote, emptyTextFor, type Attach
 import { rpc, type AgentPortRequest } from '@/lib/rpc';
 import { INTERRUPTED_TEXT, RESUME_HINT, RESUME_LABEL, type ResumableRun } from '@/lib/runstate';
 import { tombstone } from '@/lib/storagequeue';
-import { lastModel, modelRowText, reduceItems, repairRowGap, settleInterrupted, toolDotClass, toolDotState, toolRowTitle, unqueuedItem } from '@/lib/transcript';
+import { humanToolRow, lastModel, modelRowText, reduceItems, repairRowGap, settleInterrupted, toolDotClass, toolDotState, unqueuedItem } from '@/lib/transcript';
 import type { AgentEvent, ChatItem, ContentEvent, ElementRef, Mod, ModProposal } from '@/lib/types';
 
 const SAVE_DEBOUNCE_MS = 400;
@@ -1499,23 +1498,26 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
           aria-label="Chat name"
         />
       ) : (
-        <select value={chatId ?? ''} onChange={(e) => switchTo(e.target.value || null)} title={`Chats on ${host}`}>
-          <option value="">New chat…</option>
-          {live.map((c) => (
-            <option key={c.id} value={c.id} title={chatOptionTitle(c)}>
-              {chatOptionLabel(c)}
-            </option>
-          ))}
-          {archived.length > 0 && (
-            <optgroup label="Archived">
-              {archived.map((c) => (
-                <option key={c.id} value={c.id} title={chatOptionTitle(c)}>
-                  {chatOptionLabel(c)}
-                </option>
-              ))}
-            </optgroup>
-          )}
-        </select>
+        <span className="chat-switcher">
+          <select value={chatId ?? ''} onChange={(e) => switchTo(e.target.value || null)} title={`Chats on ${host}`}>
+            <option value="">New chat…</option>
+            {live.map((c) => (
+              <option key={c.id} value={c.id} title={chatOptionTitle(c)}>
+                {chatOptionLabel(c)}
+              </option>
+            ))}
+            {archived.length > 0 && (
+              <optgroup label="Archived">
+                {archived.map((c) => (
+                  <option key={c.id} value={c.id} title={chatOptionTitle(c)}>
+                    {chatOptionLabel(c)}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+          </select>
+          <ChevronDownIcon />
+        </span>
       )}
     </>
   );
@@ -1620,6 +1622,7 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
         createPortal(
           <div className="chatbar">
             {switcher}
+            <span className="chatbar-spacer" />
             {renaming === null && (
               <button type="button" className="icon-btn" data-action="new" aria-label="New chat" title="New chat" onClick={newChat} disabled={!chatId && items.length === 0}>
                 <NewChatIcon />
@@ -1640,6 +1643,7 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
               <>open a regular web page to start</>
             ) : (
               <>
+                {host && <div className="empty-host" title={pageUrl || host}>{host}</div>}
                 <div className="empty-title">What should change on this page?</div>
                 <div className="empty-hint">Describe it. The change runs on the page, and you can keep it as a mod.</div>
                 <div className="suggestions" data-testid="suggestions">
@@ -1733,8 +1737,11 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
               ) : null;
             }
             case 'tool':
-              // The dot carries the state the glyphs used to: volt when it came back clean, amber
-              // while it is still running, coral when it failed. Only volt glows.
+              // A completed propose_mod tool row right above its own proposal card is pure visual
+              // duplication; keep it only while still running, if it failed, or if standalone.
+              if (it.name === 'propose_mod' && it.summary !== undefined && !it.isError && items[i + 1]?.kind === 'proposal') {
+                return null;
+              }
               return <ToolRow key={i} item={it} />;
             case 'proposal': {
               // The hero of this screen: the one card that takes the glow.
@@ -1777,8 +1784,12 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
                     <div className="label untested">not tested on this page · {it.proposal.untestedReason}</div>
                   )}
                   <div className="row">{it.proposal.matches.map((m) => <span key={m} className="chip">{m}</span>)}</div>
-                  <details>
-                    <summary>▼ code</summary>
+                  <details className="code-fold">
+                    <summary>
+                      <CodeIcon />
+                      <span>Code</span>
+                      <ChevronDownIcon />
+                    </summary>
                     <pre>{it.proposal.code}</pre>
                   </details>
                   <div className="row">
@@ -2063,99 +2074,88 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
               {NEXT_TURN_NOTE}
             </div>
           ) : null}
-          {(refs.length > 0 || images.length > 0) && (
-            <div className="row">
-              {refs.map((r) => (
-                <span key={r.token} className="chip ref" title={r.selector}>
-                  @{r.token} · {r.label}{' '}
-                  <button className="chip-x" onClick={() => removeRef(r.token)} title="Remove reference" aria-label={`Remove the reference @${r.token}`}>×</button>
-                </span>
-              ))}
-              <PendingStrip images={images} onRemove={removeImage} />
-            </div>
-          )}
           {attachNote && <div className="attach-note">{attachNote}</div>}
           <div className="composer-box">
-          <textarea
-            ref={textareaRef}
-            rows={1}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                void send();
-              }
-            }}
-            aria-label="Message"
-            placeholder={unsupported ? 'Open a web page first' : picking ? 'Click an element on the page…' : busy ? 'Steer the reply…' : 'What should this page do differently?'}
-            disabled={unsupported}
-          />
-          <div className="composer-row">
-            <MenuButton
-              className="cbtn add"
-              testId="composer-add"
-              action="add"
-              label="Add: point at an element, attach an image, or start a new chat"
-              title="Point at an element, attach an image, or start a new chat"
-              menuLabel="Add"
-              icon={<PlusIcon />}
-              disabled={unsupported}
-              items={[
-                {
-                  id: 'point',
-                  label: picking ? 'Click an element on the page…' : 'Point at element',
-                  title: 'Click an element on the page to reference it in your message',
-                  disabled: picking || unsupported || tabId == null,
-                  onSelect: () => void pick(),
-                  testId: 'menu-point',
-                },
-                {
-                  id: 'attach',
-                  label: 'Attach image',
-                  title: `Attach a screenshot or mockup (PNG, JPEG, WebP or GIF; up to ${MAX_IMAGES_PER_MESSAGE}). Pasting or dropping one works too`,
-                  disabled: unsupported || images.length >= MAX_IMAGES_PER_MESSAGE,
-                  onSelect: () => fileRef.current?.click(),
-                  testId: 'menu-attach',
-                },
-                {
-                  id: 'new-chat',
-                  label: 'New chat',
-                  title: 'Start a fresh chat on this site. This one stays in the switcher',
-                  disabled: unsupported || !host || (!chatId && items.length === 0),
-                  onSelect: newChat,
-                  testId: 'menu-new-chat',
-                },
-              ]}
-            />
-            {shell.menuSlot && modelPicker}
-            <span className="composer-spacer" />
-            {/* Typing during a run steers it, so Stop moves aside rather than away. */}
-            {busy && mode === 'send' && (
-              <button type="button" className="cbtn" data-action="stop" aria-label="Stop" title="Stop this run" onClick={abort}>
-                <StopIcon />
-              </button>
+            {(refs.length > 0 || images.length > 0) && (
+              <div className="composer-attachments">
+                {refs.map((r) => (
+                  <span key={r.token} className="chip ref" title={r.selector}>
+                    @{r.token} · {r.label}{' '}
+                    <button className="chip-x" onClick={() => removeRef(r.token)} title="Remove reference" aria-label={`Remove the reference @${r.token}`}>×</button>
+                  </span>
+                ))}
+                <PendingStrip images={images} onRemove={removeImage} />
+              </div>
             )}
-            <button
-              type="button"
-              className={`cbtn send ${mode}`}
-              data-action="send"
-              data-mode={mode}
-              aria-label={SEND_LABEL[mode]}
-              title={
-                mode === 'stop'
-                  ? 'Stop this run'
-                  : !modelReady && providers.ready && !modelResolved.ok
-                    ? modelResolved.message
-                    : 'Send (Enter; Shift+Enter for a new line)'
-              }
-              onClick={() => (mode === 'stop' ? abort() : void send())}
-              disabled={mode === 'stop' ? false : (!text.trim() && !images.length) || unsupported || !modelReady}
-            >
-              {mode === 'stop' ? <StopIcon /> : <SendIcon />}
-              <span className="cbtn-label">{SEND_LABEL[mode]}</span>
-            </button>
-          </div>
+            <textarea
+              ref={textareaRef}
+              rows={1}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  void send();
+                }
+              }}
+              aria-label="Message"
+              placeholder={unsupported ? 'Open a web page first' : picking ? 'Click an element on the page…' : busy ? 'Steer the reply…' : 'What should this page do differently?'}
+              disabled={unsupported}
+            />
+            <div className="composer-row">
+              <button
+                type="button"
+                className="cbtn"
+                data-testid="composer-attach"
+                data-action="attach"
+                aria-label="Attach image"
+                title={`Attach a screenshot or mockup (PNG, JPEG, WebP or GIF; up to ${MAX_IMAGES_PER_MESSAGE}). Pasting or dropping works too`}
+                disabled={unsupported || images.length >= MAX_IMAGES_PER_MESSAGE}
+                onClick={() => fileRef.current?.click()}
+              >
+                <ImageIcon />
+              </button>
+              <button
+                type="button"
+                className={`cbtn${picking ? ' active' : ''}`}
+                data-testid="composer-point"
+                data-action="point"
+                aria-label={picking ? 'Click an element on the page' : 'Point at element'}
+                aria-pressed={picking}
+                title="Click an element on the page to reference it in your message"
+                disabled={picking || unsupported || tabId == null}
+                onClick={() => void pick()}
+              >
+                <CrosshairIcon />
+              </button>
+              {shell.menuSlot && modelPicker}
+              <span className="composer-spacer" />
+              {/* Typing during a run steers it, so Stop moves aside rather than away. */}
+              {busy && mode === 'send' && (
+                <button type="button" className="cbtn" data-action="stop" aria-label="Stop" title="Stop this run" onClick={abort}>
+                  <StopIcon />
+                </button>
+              )}
+              <button
+                type="button"
+                className={`cbtn send ${mode}`}
+                data-action="send"
+                data-mode={mode}
+                aria-label={SEND_LABEL[mode]}
+                title={
+                  mode === 'stop'
+                    ? 'Stop this run'
+                    : !modelReady && providers.ready && !modelResolved.ok
+                      ? modelResolved.message
+                      : 'Send (Enter; Shift+Enter for a new line)'
+                }
+                onClick={() => (mode === 'stop' ? abort() : void send())}
+                disabled={mode === 'stop' ? false : (!text.trim() && !images.length) || unsupported || !modelReady}
+              >
+                {mode === 'stop' ? <StopIcon /> : <SendIcon />}
+                <span className="cbtn-label">{SEND_LABEL[mode]}</span>
+              </button>
+            </div>
           </div>
           <input
             ref={fileRef}
@@ -2569,13 +2569,18 @@ function CopyAction({ text }: { text: string }) {
  * dot, not the coral one: the page did not do the thing, which is a result, not a failure.
  */
 function ToolRow({ item }: { item: ToolItem }) {
+  const state = toolDotState(item);
+  const { verb, detail, monoDetail } = humanToolRow(item.name, item.input, state === 'running');
   return (
-    <details className={`tool${item.isError ? ' error' : ''}`}>
+    <details className={`tool${item.isError ? ' error' : ''}`} data-tool={item.name}>
       <summary>
-        <span className={`dot${toolDotClass(toolDotState(item))}`} aria-hidden="true">
-          <ToolGlyph name={item.name} state={toolDotState(item)} />
+        <span className={`dot${toolDotClass(state)}`} aria-hidden="true">
+          <ToolGlyph name={item.name} state={state} />
         </span>
-        <span>{toolRowTitle(item.name, item.input)}</span>
+        <span className="tool-text">
+          <span className="tool-verb">{verb}</span>
+          {detail && <span className={monoDetail ? 'tool-detail mono' : 'tool-detail'}>{detail}</span>}
+        </span>
       </summary>
       {typeof item.input.code === 'string' && <pre>{item.input.code}</pre>}
       {item.summary && <pre>{item.summary}</pre>}

@@ -403,7 +403,7 @@ export function ChatsSection({ chats, loaded, onChanged }: { chats: Chat[]; load
                 )}
               </div>
               <div className="row" style={{ marginBottom: 12 }}>
-                <button className="pill primary" data-testid="chat-open-detail" onClick={() => openChat(openChatRecord)}>
+                <button className="pill primary" data-testid="chat-open-detail" title={openTitle} onClick={() => openChat(openChatRecord)}>
                   Open with sidebar
                 </button>
                 <button
@@ -414,11 +414,6 @@ export function ChatsSection({ chats, loaded, onChanged }: { chats: Chat[]; load
                 >
                   Open in new tab
                 </button>
-                <span className="muted" style={{ fontSize: 11 }}>
-                  {scope === 'tab'
-                    ? `goes to ${chatOpenUrl(openChatRecord)} in this tab, with the side panel on it showing this chat`
-                    : `opens ${chatOpenUrl(openChatRecord)} and points the side panel at this chat`}
-                </span>
               </div>
               {preview?.id === openChatRecord.id ? (
                 <TranscriptPreview items={preview.items} artifact={preview.artifact} />
@@ -557,7 +552,7 @@ function ChatRow({
         </div>
       </div>
       <div className="actions">
-        <button className="pill primary" onClick={onOpen} data-testid="chat-open" title={openTitle}>
+        <button className="pill" onClick={onOpen} data-testid="chat-open" title={openTitle}>
           Open
         </button>
         <button className="pill" onClick={onStartRename} data-testid="chat-rename">

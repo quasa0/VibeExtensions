@@ -4,7 +4,7 @@
 //   npm test
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { GAP_TOOL_SUMMARY, RECONNECT_NOTE, hasRowGap, lastModel, looksUnfinished, modelRowText, reduceItems, repairRowGap, unqueuedItem } from '../lib/transcript.ts';
+import { GAP_TOOL_SUMMARY, RECONNECT_NOTE, hasRowGap, humanToolRow, lastModel, looksUnfinished, modelRowText, reduceItems, repairRowGap, unqueuedItem } from '../lib/transcript.ts';
 import { SessionMap } from '../lib/sessions.ts';
 import type { AgentEventBody, ChatItem, ModProposal, UserTurn } from '../lib/types.ts';
 
@@ -415,4 +415,24 @@ test('a level-only change reads as the level, not as a swap to the model it is a
   // The first row still says nothing in the panel, and names both in the dashboard's preview.
   assert.equal(modelRowText(items, 1), null);
   assert.equal(modelRowText(items, 1, { showFirst: true }), 'model: demo · Local');
+});
+
+test('humanToolRow turns internal tool names into readable work-log labels', () => {
+  assert.deepEqual(humanToolRow('get_page', {}), { verb: 'Read page' });
+  assert.deepEqual(humanToolRow('get_page', {}, true), { verb: 'Reading page' });
+  assert.deepEqual(humanToolRow('find_elements', { selector: '#nav' }), {
+    verb: 'Found elements',
+    detail: '#nav',
+    monoDetail: true,
+  });
+  assert.deepEqual(humanToolRow('run_script', { description: 'Hide banner' }), {
+    verb: 'Ran script',
+    detail: 'Hide banner',
+    monoDetail: false,
+  });
+  assert.deepEqual(humanToolRow('wait_for', { selector: '.ok' }), {
+    verb: 'Waited for',
+    detail: '.ok visible',
+    monoDetail: true,
+  });
 });

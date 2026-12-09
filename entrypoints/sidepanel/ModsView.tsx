@@ -4,7 +4,7 @@ import { rpc } from '@/lib/rpc';
 import type { Mod, ScriptPreview } from '@/lib/types';
 import { HANDOFF_KEY, type ChatHandoff } from '@/lib/dashboard';
 import { urlMatches } from '@/lib/mods';
-import { DeleteIcon, EditModIcon, MoreIcon } from './components/icons';
+import { ChevronDownIcon, CodeIcon, DeleteIcon, EditModIcon, MoreIcon, PlusIcon } from './components/icons';
 import { copyText, useModShare } from './components/ExportMenu';
 import { InstallPreview } from './components/InstallPreview';
 import { MenuButton, type MenuItem } from './components/Menu';
@@ -27,6 +27,7 @@ export function ModsView({ tabId, pageUrl, host, onEditInChat }: { tabId: number
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
   const [installError, setInstallError] = useState('');
+  const [importOpen, setImportOpen] = useState(false);
 
   useEffect(() => {
     rpc({ type: 'mods.list' }).then(setMods).catch((e: unknown) => setError(String(e)));
@@ -164,40 +165,61 @@ export function ModsView({ tabId, pageUrl, host, onEditInChat }: { tabId: number
   };
 
   return (
-    <div className="view stack">
+    <div className="view stack mods-view">
       {error && <div className="error">▲ {error}</div>}
       {status && <div className="ok">● {status}</div>}
       {share.prompt}
       {share.notices}
 
-      <TampermonkeyCard
-        onImported={(r) => {
-          setMods(r.mods);
-          setStatus(summarizeImport(r));
-        }}
-        onError={fail}
-      />
-
-      <div className="card">
-        <div className="label">Install from URL</div>
-        <div className="field-row">
-          <input
-            value={url}
-            placeholder="https://example.com/script.user.js"
-            onChange={(e) => setUrl(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && url.trim()) void preview({ url: url.trim() });
-            }}
-          />
-          <button className="btn" disabled={busy || !url.trim()} onClick={() => void preview({ url: url.trim() })}>
-            {busy ? '…' : 'Fetch'}
-          </button>
-        </div>
-        <div className="row">
-          <span className="muted grow" style={{ fontSize: 'var(--fs-meta)' }}>or import a .user.js file from disk</span>
-          <button className="btn" onClick={importFile}>Import file</button>
-        </div>
+      <div className="mods-toolbar">
+        <span className="muted" style={{ fontSize: 'var(--fs-meta)' }}>
+          {mods.length === 0 ? 'No mods installed' : `${mods.length} installed${here.length ? ` · ${here.length} on this site` : ''}`}
+        </span>
+        <span className="grow" />
+        <button
+          type="button"
+          className="btn mods-import-btn"
+          data-testid="mods-import-toggle"
+          aria-expanded={importOpen}
+          onClick={() => setImportOpen((v) => !v)}
+        >
+          <PlusIcon />
+          <span>Import</span>
+        </button>
       </div>
+
+      {(importOpen || pending) && (
+        <div className="mods-import-drawer" data-testid="mods-import-drawer">
+          <div className="card">
+            <div className="label">Install from URL</div>
+            <div className="field-row">
+              <input
+                value={url}
+                placeholder="https://example.com/script.user.js"
+                onChange={(e) => setUrl(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && url.trim()) void preview({ url: url.trim() });
+                }}
+              />
+              <button className="btn" disabled={busy || !url.trim()} onClick={() => void preview({ url: url.trim() })}>
+                {busy ? '…' : 'Fetch'}
+              </button>
+            </div>
+            <div className="row">
+              <span className="muted grow" style={{ fontSize: 'var(--fs-meta)' }}>or import a .user.js file from disk</span>
+              <button className="btn" onClick={importFile}>Import file</button>
+            </div>
+          </div>
+
+          <TampermonkeyCard
+            onImported={(r) => {
+              setMods(r.mods);
+              setStatus(summarizeImport(r));
+            }}
+            onError={fail}
+          />
+        </div>
+      )}
 
       {pending && (
         <InstallPreview
@@ -209,7 +231,9 @@ export function ModsView({ tabId, pageUrl, host, onEditInChat }: { tabId: number
         />
       )}
 
-      {mods.length === 0 && <div className="empty">no mods yet · build one in Chat, or install one above</div>}
+      {mods.length === 0 && !importOpen && (
+        <div className="empty">No mods yet. Build one in Chat, or click Import above.</div>
+      )}
       {here.length > 0 && (
         <div className="label" style={{ marginBottom: 0 }}>On this site · {here.length}</div>
       )}
@@ -258,17 +282,26 @@ function ModCard({
     setMoreOpen(false);
     fn(m);
   };
-  // An enabled mod is alive: the toggle at the foot of the card carries the volt. A disabled one
-  // recedes rather than being decorated with an "off" marker. How it recedes is the theme's
-  // business (styles.css): dark can simply dim it, light has to keep the text legible.
+  const moreItems: MenuItem[] = [
+    { id: 'run', label: 'Run once', onSelect: () => onTry(m), testId: 'mod-run-once' },
+    ...(m.downloadUrl ? [{ id: 'update', label: 'Check for update', onSelect: () => onUpdate(m), testId: 'mod-check-update' }] : []),
+    { id: 'delete', label: 'Delete', onSelect: () => onRemove(m), testId: 'mod-delete', danger: true },
+  ];
+
+  // An enabled mod is alive: the toggle carries the green fill. A disabled one recedes.
   return (
-    <div className={m.enabled ? 'card' : 'card disabled'}>
-      <div className="row">
-        <h4 className="grow">{m.name}</h4>
-        {m.version && <span className="chip">v{m.version}</span>}
-        {m.world === 'MAIN' && (
-          <span className="chip warn" title="Runs in the page's own JavaScript context (@grant none or unsafeWindow).">▲ page world</span>
-        )}
+    <div className={m.enabled ? 'card mod-card' : 'card mod-card disabled'}>
+      <div className="row mod-head">
+        <div className="mod-title-wrap grow">
+          <h4>{m.name}</h4>
+          {m.version && <span className="mod-version">v{m.version}</span>}
+          {m.world === 'MAIN' && (
+            <span className="chip warn" title="Runs in the page's own JavaScript context (@grant none or unsafeWindow).">▲ page world</span>
+          )}
+        </div>
+        <label className="toggle" title={m.enabled ? 'Enabled — click to turn off' : 'Disabled — click to turn on'}>
+          <input type="checkbox" checked={m.enabled} onChange={() => onToggle(m)} aria-label={`Enable “${m.name}”`} />
+        </label>
       </div>
       {m.description && <div className="desc">{m.description}</div>}
       <div className="row">{[...m.matches, ...m.includeGlobs].map((x) => <span key={x} className="chip">{x}</span>)}</div>
@@ -300,18 +333,15 @@ function ModCard({
           </button>
         </div>
       )}
-      <details>
-        <summary>▼ code</summary>
+      <details className="code-fold">
+        <summary>
+          <CodeIcon />
+          <span>Code</span>
+          <ChevronDownIcon />
+        </summary>
         <pre>{m.source}</pre>
       </details>
-      <div className={compact ? 'row mod-foot' : 'row'}>
-        <label className="toggle">
-          <input type="checkbox" checked={m.enabled} onChange={() => onToggle(m)} /> {m.enabled ? 'on' : 'off'}
-        </label>
-        <span className="grow" />
-        {/* First of the verbs, and the only one carrying an icon: it is the thing this row is for
-            now, and it leaves the panel for the Chat tab, which the mark says before the word is
-            read. Its accessible name is the full sentence, not "Edit". */}
+      <div className={compact ? 'row mod-foot' : 'row mod-foot'}>
         <button
           className="btn action"
           onClick={() => onEdit(m)}
@@ -338,20 +368,30 @@ function ModCard({
           </button>
         ) : (
           <>
-            <button className="btn" onClick={() => onTry(m)}>Run once</button>
             <MenuButton
               label={`Export “${m.name}”`}
               title="Download, copy, or share this mod"
-              className="btn"
+              className="btn mod-export-btn"
               testId="mod-export"
               items={exportItems(m)}
               menuLabel={`Export “${m.name}”`}
               placement="down"
             >
-              Export ▾
+              <span>Export</span>
+              <ChevronDownIcon />
             </MenuButton>
-            {m.downloadUrl && <button className="btn" onClick={() => onUpdate(m)} title="Check for a newer version now. Nothing installs until you review it.">Update</button>}
-            <button className="btn danger" onClick={() => onRemove(m)}>Delete</button>
+            <span className="grow" />
+            <MenuButton
+              label={`More actions for “${m.name}”`}
+              title="Run once, check for updates, or delete"
+              className="btn mod-more"
+              testId="mod-more"
+              icon={<MoreIcon />}
+              items={moreItems}
+              menuLabel={`Actions for “${m.name}”`}
+              placement="down"
+              align="right"
+            />
           </>
         )}
       </div>

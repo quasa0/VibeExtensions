@@ -136,7 +136,8 @@ export async function updatesFlow({ launch, openPanel, openSite, log, controlBas
     //    install) — and only "Install update" installs it.
     await serve(NEXT.replace('1.1.0', '1.2.0'));
     const card = panel.locator('.card', { has: panel.locator('h4', { hasText: 'Tidy' }) }).first();
-    const [review2] = await Promise.all([b.ctx.waitForEvent('page', { timeout: 15_000 }), card.locator('button', { hasText: /^Update$/ }).click()]);
+    await card.locator('[data-testid="mod-more"]').click();
+    const [review2] = await Promise.all([b.ctx.waitForEvent('page', { timeout: 15_000 }), panel.locator('[data-testid="mod-more-menu"] [data-testid="mod-check-update"]').click()]);
     await review2.locator('[data-testid="update-versions"]', { hasText: 'v1.0.0 → v1.2.0' }).waitFor({ timeout: 10_000 });
     if ((await stored()).version !== '1.0.0') fail('the Update button installed without review');
     // No cached review for a different version: the agent is asked afresh only if the user asks.

@@ -40,6 +40,7 @@ import {
   thinkingLabel,
   type ThinkingLevel,
 } from '@/lib/thinking';
+import { CheckIcon, ChevronDownIcon } from './components/icons';
 import './modelpicker.css';
 
 /** What the closed chip says when the chat has no usable model. Exported for the smoke flow's docs. */
@@ -104,12 +105,14 @@ export function ModelPicker({
   onDone?: () => void;
 }) {
   const [openState, setOpen] = useState(false);
+  const [thinkingOpen, setThinkingOpen] = useState(false);
   const open = inline || openState;
   const [filter, setFilter] = useState('');
   const [active, setActive] = useState(0);
   const [refreshing, setRefreshing] = useState<ReadonlySet<string>>(() => new Set());
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const thinkingBtnRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const listId = useId();
 
@@ -185,6 +188,7 @@ export function ModelPicker({
 
   function openPicker() {
     if (disabled) return;
+    setThinkingOpen(false);
     setOpen(true);
     setFilter('');
     // Start on the model in use, so Enter straight away changes nothing and ↓ moves from where you are.
@@ -215,14 +219,17 @@ export function ModelPicker({
   // A click anywhere else, or focus leaving, closes it. Focus moving WITHIN it (field → Thinking →
   // Refresh) does not.
   useEffect(() => {
-    if (!open || inline) return;
+    if ((!open && !thinkingOpen) || inline) return;
     const onDown = (e: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) close(false);
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+        if (open) close(false);
+        if (thinkingOpen) setThinkingOpen(false);
+      }
     };
     document.addEventListener('mousedown', onDown);
     return () => document.removeEventListener('mousedown', onDown);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, inline]);
+  }, [open, thinkingOpen, inline]);
 
   function pick(o: Option) {
     onSelect({ connectionId: o.connectionId, model: o.model, label: o.label }, o.typed);
@@ -298,7 +305,7 @@ export function ModelPicker({
         onClick={inline ? () => pick(o) : undefined}
         onMouseMove={() => setActive(i)}
       >
-        <span className="model-check" aria-hidden="true">{selected ? '●' : ''}</span>
+        <span className="model-check" aria-hidden="true">{selected ? <CheckIcon size={14} /> : null}</span>
         <span className="model-option-name">{o.typed ? `Use “${o.model}” on ${o.label}` : o.model}</span>
       </div>
     );
@@ -310,16 +317,26 @@ export function ModelPicker({
       ref={rootRef}
       data-testid="model-line"
       onBlur={(e) => {
-        if (open && !inline && !e.currentTarget.contains(e.relatedTarget as Node | null)) close(false);
+        if (!inline && !e.currentTarget.contains(e.relatedTarget as Node | null)) {
+          if (open) close(false);
+          if (thinkingOpen) setThinkingOpen(false);
+        }
       }}
       // Escape closes from anywhere inside — the field, a Thinking level, the footer — and puts
       // focus back on the chip. Inline, Escape belongs to the sheet around this, which is
       // listening further up.
       onKeyDown={(e) => {
-        if (e.key !== 'Escape' || inline || !open) return;
-        e.preventDefault();
-        e.stopPropagation();
-        close(true);
+        if (e.key !== 'Escape' || inline) return;
+        if (open) {
+          e.preventDefault();
+          e.stopPropagation();
+          close(true);
+        } else if (thinkingOpen) {
+          e.preventDefault();
+          e.stopPropagation();
+          setThinkingOpen(false);
+          thinkingBtnRef.current?.focus();
+        }
       }}
     >
       {!inline && (
@@ -348,15 +365,57 @@ export function ModelPicker({
         >
           <span className="model-name">{buttonText}</span>
           {current?.label && <span className="model-provider">{current.label}</span>}
-          {/* The level rides on the chip only when it is NOT the default, so it is discoverable
-              without a row of its own and silent for the chat that never touched it. */}
-          {chipThinking && (
-            <span className="model-thinking" data-testid="model-button-thinking">
-              {chipThinking}
-            </span>
-          )}
-          <span className="model-caret" aria-hidden="true">▾</span>
+          <span className="model-caret" aria-hidden="true"><ChevronDownIcon /></span>
         </button>
+      )}
+      {!inline && showThinking && capability && (
+        <div className="thinking-pill-wrap">
+          <button
+            ref={thinkingBtnRef}
+            type="button"
+            className={`thinking-pill${thinking !== 'default' ? ' active' : ''}`}
+            data-testid="thinking-button"
+            aria-haspopup="menu"
+            aria-expanded={thinkingOpen}
+            aria-label={`${THINKING_LABEL}: ${thinkingLabel(thinking)}`}
+            title={`${THINKING_LABEL}: ${thinkingLabel(thinking)}. ${THINKING_TITLE}`}
+            disabled={disabled}
+            onClick={() => {
+              if (open) setOpen(false);
+              setThinkingOpen((v) => !v);
+            }}
+          >
+            {chipThinking ? (
+              <span className="thinking-pill-level" data-testid="model-button-thinking">{chipThinking}</span>
+            ) : (
+              <span>Thinking</span>
+            )}
+            <ChevronDownIcon />
+          </button>
+          {thinkingOpen && (
+            <div className="thinking-pop" role="menu" aria-label={THINKING_LABEL} data-testid="thinking-pop">
+              {capability.levels.map((level) => (
+                <button
+                  key={level}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={level === thinking}
+                  className={`thinking-pop-item${level === thinking ? ' selected' : ''}`}
+                  data-testid="thinking-pop-level"
+                  data-level={level}
+                  onClick={() => {
+                    onThinking?.(level);
+                    setThinkingOpen(false);
+                    thinkingBtnRef.current?.focus();
+                  }}
+                >
+                  <span className="thinking-pop-check" aria-hidden="true">{level === thinking ? <CheckIcon size={14} /> : null}</span>
+                  <span>{thinkingLabel(level)}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       )}
       {inline && (problem || note) && (
         <span className={`model-note${problem ? ' problem' : ''}`} data-testid="model-note" role={problem ? 'alert' : 'status'}>
@@ -468,7 +527,7 @@ export function ModelPicker({
           <div className="model-foot">
             <button
               type="button"
-              className="linklike"
+              className="model-foot-btn"
               data-testid="model-refresh"
               disabled={!connected.length || refreshing.size > 0}
               onClick={() => void refresh(connected.map((g) => g.connection.id))}
@@ -478,7 +537,7 @@ export function ModelPicker({
             <span className="grow" />
             <button
               type="button"
-              className="linklike"
+              className="model-foot-btn"
               data-testid="model-manage"
               onClick={() => {
                 close(false);

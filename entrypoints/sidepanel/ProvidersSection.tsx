@@ -35,6 +35,7 @@ import { DEFAULT_MAX_OUTPUT_TOKENS, MAX_OUTPUT_TOKENS_CEILING, omitsDefaultLimit
 import { CUSTOM_FIELDS_MAX, parseCustomFields, resolveReasoningField, type ReasoningField } from '@/lib/thinking';
 import { rpc, type OAuthKind, type OAuthLoginState } from '@/lib/rpc';
 import type { ImagesSetting } from '@/lib/types';
+import { ChevronDownIcon, PlusIcon } from './components/icons';
 import type { ConnectionsView } from './useConnections';
 import './providers.css';
 
@@ -58,6 +59,7 @@ export function ProvidersSection({ view, onSaving }: { view: ConnectionsView; on
   const { state, signedIn } = view;
   /** The one card that is open. A provider you just added opens itself, because it needs a key. */
   const [openId, setOpenId] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
   const opened = useRef(false);
 
   // With a single provider there is nothing to choose between, so its form is simply shown.
@@ -72,20 +74,36 @@ export function ProvidersSection({ view, onSaving }: { view: ConnectionsView; on
     onSaving(true);
     await mutateConnections((s) => (canAdd(preset.kind, s.list) ? addConnection(s, connectionFromPreset(preset, s.list, id)) : s)).catch(() => {});
     onSaving(false);
+    setAdding(false);
     setOpenId(id);
   }
 
   const unavailable = state.list.filter((c) => connectionStatus(c, signedIn) === 'unavailable');
 
-  // Where the chat keeps its model control: under the message box in the panel and the Mac popover,
-  // a chip in the top bar of the compact (iPhone, iPad) shell.
-  const modelWhere = useShell().compact ? 'from the model name at the top' : 'under the message box';
+  // Where the chat keeps its model control: in the composer in the panel,
+  // or at the top of the compact (iPhone, iPad) shell.
+  const modelWhere = useShell().compact ? 'from the model pill at the top' : 'from the composer';
+  const showPresets = state.list.length === 0 || adding;
   return (
     <section className="providers" data-testid="providers">
-      <div className="label">Providers</div>
+      <div className="row providers-head-row">
+        <div className="label" style={{ marginBottom: 0 }}>Providers</div>
+        <span className="grow" />
+        {state.list.length > 0 && (
+          <button
+            type="button"
+            className="btn providers-add-toggle"
+            data-testid="add-provider-toggle"
+            aria-expanded={adding}
+            onClick={() => setAdding((v) => !v)}
+          >
+            <PlusIcon />
+            <span>Add provider</span>
+          </button>
+        )}
+      </div>
       <p className="providers-intro">
-        Connect as many as you like. The model is chosen in the chat itself, {modelWhere}, from every provider
-        that is connected, and can be changed at any point in a conversation.
+        Pick models across connected providers {modelWhere} at any point in a chat.
       </p>
 
       {unavailable.length > 0 && (
@@ -115,23 +133,27 @@ export function ProvidersSection({ view, onSaving }: { view: ConnectionsView; on
         ))}
       </div>
 
-      <div className="label providers-add-label">Add provider</div>
-      <div className="row providers-add">
-        {presetsFor().map((p) => (
-          <button
-            key={p.label}
-            type="button"
-            className="btn"
-            data-testid="add-provider"
-            data-preset={p.label}
-            disabled={!canAdd(p.kind, state.list)}
-            title={canAdd(p.kind, state.list) ? `Add ${p.label}` : `${p.label} is already in the list: one sign-in per vendor`}
-            onClick={() => void add(p)}
-          >
-            {p.label}
-          </button>
-        ))}
-      </div>
+      {showPresets && (
+        <div className="providers-add-drawer">
+          <div className="label providers-add-label">Add provider</div>
+          <div className="row providers-add">
+            {presetsFor().map((p) => (
+              <button
+                key={p.label}
+                type="button"
+                className="btn"
+                data-testid="add-provider"
+                data-preset={p.label}
+                disabled={!canAdd(p.kind, state.list)}
+                title={canAdd(p.kind, state.list) ? `Add ${p.label}` : `${p.label} is already in the list: one sign-in per vendor`}
+                onClick={() => void add(p)}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </section>
   );
 }
@@ -255,7 +277,7 @@ function ConnectionCard({
             <span className="provider-name">{conn.label}</span>
             <span className="provider-status" data-testid="provider-status">{statusText(status)}</span>
           </span>
-          <span className="provider-caret" aria-hidden="true">{open ? '▴' : '▾'}</span>
+          <span className={`provider-caret${open ? ' open' : ''}`} aria-hidden="true"><ChevronDownIcon /></span>
         </button>
       </div>
 
