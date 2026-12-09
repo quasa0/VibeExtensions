@@ -108,7 +108,7 @@ export function ProvidersSection({ view, onSaving }: { view: ConnectionsView; on
 
       {unavailable.length > 0 && (
         <p className="error providers-unavailable">
-          ▲ This build of usermods does not include subscription sign-in, so {unavailable.map((c) => c.label).join(' and ')}{' '}
+          ▲ This build of VibeExtensions does not include subscription sign-in, so {unavailable.map((c) => c.label).join(' and ')}{' '}
           cannot be used here. {unavailable.length === 1 ? 'It is' : 'They are'} kept as {unavailable.length === 1 ? 'it was' : 'they were'}: add a
           provider with an API key below, or install the GitHub build to use {unavailable.length === 1 ? 'it' : 'them'} again.
         </p>
@@ -370,7 +370,7 @@ function ConnectionCard({
               </select>
               <span>
                 Whether screenshots and your attachments are sent to this endpoint as pictures. Auto is the default: it sends
-                them, and if the model answers that it cannot accept images, usermods sends that request again without them
+                them, and if the model answers that it cannot accept images, VibeExtensions sends that request again without them
                 and leaves them out for this endpoint from then on. Choose Never for a text-only model to skip the first
                 refusal.
               </span>
@@ -406,7 +406,7 @@ function ConnectionCard({
                   How the Thinking level in the composer is sent to this endpoint. Auto uses reasoning_effort for OpenAI’s
                   o-series and GPT-5 models. For Qwen 3 it uses enable_thinking to turn thinking off, and adds
                   reasoning_effort for Low and Medium; Default leaves the depth to the server, which is often its maximum.
-                  Anything Auto does not recognise gets nothing. If a server answers 400 to the field, usermods sends that
+                  Anything Auto does not recognise gets nothing. If a server answers 400 to the field, VibeExtensions sends that
                   request again without it and leaves it out for that model from then on.
                 </span>
               </label>
@@ -682,7 +682,7 @@ function SubscriptionLogin({ kind }: { kind: OAuthKind }) {
             storage and this card comes back to this state.
           */}
           <div className="muted" style={{ fontSize: 'var(--fs-meta)' }}>
-            Opening the page closes this panel. The code stays valid. Reopen usermods and this card
+            Opening the page closes this panel. The code stays valid. Reopen VibeExtensions and this card
             comes back with it, and finishes as soon as you approve.
           </div>
         </>

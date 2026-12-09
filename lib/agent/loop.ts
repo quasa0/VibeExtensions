@@ -46,7 +46,7 @@ export const MIN_NARROWED_BUDGET = 8_000;
 
 /** What the transcript says when a provider refuses a history for being too long. */
 export function contextOverflowNote(budget: number): string {
-  return `This model's context window is smaller than the context budget. usermods compacted the conversation to about ${budget.toLocaleString('en-US')} tokens and is sending it again. Set a lower context budget in Settings to avoid this.`;
+  return `This model's context window is smaller than the context budget. VibeExtensions compacted the conversation to about ${budget.toLocaleString('en-US')} tokens and is sending it again. Set a lower context budget in Settings to avoid this.`;
 }
 
 /** What the panel says when a reply came back with no text and no tool calls. */

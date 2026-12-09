@@ -109,7 +109,7 @@ export function permissionsFor(browser: string): string[] {
  */
 export function actionFor(browser: string): BuiltManifest['action'] {
   const action: BuiltManifest['action'] = {
-    default_title: 'Open usermods',
+    default_title: 'Open VibeExtensions',
     default_icon: {
       16: 'icon/16.png',
       32: 'icon/32.png',
@@ -124,8 +124,8 @@ export function actionFor(browser: string): BuiltManifest['action'] {
 export function buildManifest(browser: string): BuiltManifest {
   const safari = isSafariTarget(browser);
   return {
-    name: 'usermods',
-    description: 'Vibe-code userscripts in place. Customize any website by chatting with any LLM.',
+    name: 'VibeExtensions',
+    description: 'Vibe-code browser extensions and userscripts in place. Customize any website by chatting with any LLM.',
     permissions: permissionsFor(browser),
     host_permissions: ['<all_urls>'],
     action: actionFor(browser),

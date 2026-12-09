@@ -91,7 +91,7 @@ export function UpdateReviewPage({ modId }: { modId: string }) {
         <div className="desc">
           {done === 'installed'
             ? 'It runs from the next page load it matches. Its settings and stored values are kept.'
-            : 'usermods will not offer this version again. A newer one will still be offered.'}
+            : 'VibeExtensions will not offer this version again. A newer one will still be offered.'}
         </div>
         <div className="row">
           <button className="btn primary" onClick={() => void closeTab()}>Close tab</button>

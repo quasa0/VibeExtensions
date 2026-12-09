@@ -200,7 +200,7 @@ test('a Chrome build with the toggle off still gets the userScripts adapter, rep
   assert.equal(adapter.engine, 'user-scripts');
   const status = adapter.status();
   assert.equal(status.available, false);
-  assert.match(status.message, /usermods needs/);
+  assert.match(status.message, /VibeExtensions needs/);
   // Nothing is owed while it cannot be called, and nothing throws on the missing namespace.
   assert.equal(await adapter.needsSync([mod()]), false);
   await adapter.configure();

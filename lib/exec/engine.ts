@@ -107,8 +107,8 @@ export function pickEngine(probe: Pick<RuntimeProbe, 'api'>): ExecEngine {
 function chromeSetupMessage(userAgent: string): string {
   const version = Number(userAgent.match(/Chrom(?:e|ium)\/(\d+)/)?.[1] ?? 0);
   return version >= 138
-    ? 'usermods needs the "Allow User Scripts" toggle.\n1. Open chrome://extensions\n2. Click Details on usermods\n3. Turn on "Allow User Scripts"'
-    : 'usermods needs Developer Mode.\n1. Open chrome://extensions\n2. Turn on "Developer mode" (top right)';
+    ? 'VibeExtensions needs the "Allow User Scripts" toggle.\n1. Open chrome://extensions\n2. Click Details on VibeExtensions\n3. Turn on "Allow User Scripts"'
+    : 'VibeExtensions needs Developer Mode.\n1. Open chrome://extensions\n2. Turn on "Developer mode" (top right)';
 }
 
 /**
@@ -140,6 +140,6 @@ export function execStatus(probe: RuntimeProbe): ExecStatus {
 export function evalBlockedMessage(world: 'USER_SCRIPT' | 'MAIN', host: string): string {
   const where = host || 'this page';
   return world === 'MAIN'
-    ? `${where} blocks inline page scripts with a Content-Security-Policy, so a mod that needs page globals (@grant none / unsafeWindow) cannot run here. usermods does not weaken a site's CSP. Remove "@grant none" so the mod runs in the isolated world instead, where the site's policy does not apply.`
-    : `${where} would not let usermods evaluate mod code in its isolated world. Nothing was run. This is a Content-Security-Policy on the page, which usermods deliberately does not weaken.`;
+    ? `${where} blocks inline page scripts with a Content-Security-Policy, so a mod that needs page globals (@grant none / unsafeWindow) cannot run here. VibeExtensions does not weaken a site's CSP. Remove "@grant none" so the mod runs in the isolated world instead, where the site's policy does not apply.`
+    : `${where} would not let VibeExtensions evaluate mod code in its isolated world. Nothing was run. This is a Content-Security-Policy on the page, which VibeExtensions deliberately does not weaken.`;
 }

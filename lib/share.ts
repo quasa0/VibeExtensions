@@ -459,22 +459,22 @@ export function shareMenuLabels(mod: Pick<Mod, 'share'>): { gist: string; greasy
 /** The hint bubble's words, one place, so the docs and the smoke can quote them exactly. */
 export const HINTS = {
   gistNew:
-    'Your script is filled in. Press “Create secret gist” to save it: only people with the link can see a secret gist. “Create public gist” (in the menu beside it) also lists it on your profile. usermods will not press it for you.',
+    'Your script is filled in. Press “Create secret gist” to save it: only people with the link can see a secret gist. “Create public gist” (in the menu beside it) also lists it on your profile. VibeExtensions will not press it for you.',
   gistUpdate: (version: string) =>
     `Version ${version} is filled in. Press “Update secret gist” (or “Update public gist”, whichever this gist is) to publish it. Everyone who installed from the link gets it on their next update.`,
   greasyForkNew: 'Your script is filled in. Press “Post script” at the bottom of the form to publish it. Everything on Greasy Fork is public.',
   greasyForkUpdate: (version: string) => `Version ${version} is filled in. Press “Post new version” at the bottom of the form to publish it.`,
   greasyForkSync: (rawUrl: string) =>
     `Tip: this mod has a gist. In your script’s Admin tab on Greasy Fork you can sync from ${rawUrl}, and new versions will post themselves.`,
-  signInGitHub: 'Sign in to GitHub, then usermods will fill this in.',
-  signInGreasyFork: 'Sign in to Greasy Fork, then usermods will fill this in.',
+  signInGitHub: 'Sign in to GitHub, then VibeExtensions will fill this in.',
+  signInGreasyFork: 'Sign in to Greasy Fork, then VibeExtensions will fill this in.',
   fallback: (fileName: string, copied: boolean) =>
     copied
       ? `Paste your script here (it is on your clipboard) and name the file ${fileName}.`
-      : `usermods could not fill this page in. Press Copy script, paste it here and name the file ${fileName}.`,
+      : `VibeExtensions could not fill this page in. Press Copy script, paste it here and name the file ${fileName}.`,
   fallbackGreasyFork: (copied: boolean) =>
-    copied ? 'Paste your script into the Code box (it is on your clipboard).' : 'usermods could not fill this page in. Press Copy script and paste it into the Code box.',
+    copied ? 'Paste your script into the Code box (it is on your clipboard).' : 'VibeExtensions could not fill this page in. Press Copy script and paste it into the Code box.',
   gistMissing: 'This gist no longer exists: it may have been deleted. Share it as a new gist instead?',
-  savedGist: 'Saved. usermods remembered this gist: your install link is in the Mods tab.',
-  savedGreasyFork: 'Posted. usermods remembered this script, so next time Export offers “Post new version”.',
+  savedGist: 'Saved. VibeExtensions remembered this gist: your install link is in the Mods tab.',
+  savedGreasyFork: 'Posted. VibeExtensions remembered this script, so next time Export offers “Post new version”.',
 } as const;

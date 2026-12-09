@@ -480,7 +480,7 @@ export function thinkingKey(baseUrl: string, model: string): string {
 
 /** The one-line note the panel shows the first time a server refuses the reasoning field. */
 export const THINKING_FALLBACK_PANEL_NOTE =
-  'This endpoint does not accept a reasoning setting, so the request was sent again without it. usermods will leave it out for this model from now on; set Reasoning field under the provider in Settings to choose explicitly.';
+  'This endpoint does not accept a reasoning setting, so the request was sent again without it. VibeExtensions will leave it out for this model from now on; set Reasoning field under the provider in Settings to choose explicitly.';
 
 /**
  * The store, as the adapter needs it. An object rather than chrome.storage directly, so the policy

@@ -1582,7 +1582,7 @@ input[type='checkbox']:checked::after {
   color: var(--text-1);
 }
 
-/* The wordmark: the product mark, then "usermods" in Geist semibold. */
+/* The wordmark: "VibeExtensions" in system UI semibold. */
 .wordmark {
   display: flex;
   align-items: center;
@@ -1590,7 +1590,6 @@ input[type='checkbox']:checked::after {
   font-family: var(--font-ui);
   font-size: var(--fs-wordmark);
   font-weight: var(--fw-heading);
-  text-transform: lowercase;
   color: var(--text-1);
 }
 

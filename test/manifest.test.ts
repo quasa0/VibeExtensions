@@ -48,7 +48,7 @@ test('the action keeps one title and its four icon sizes on both', () => {
   assert.equal(actionFor('safari').default_title, actionFor('chrome').default_title);
   for (const b of ['safari', 'chrome']) {
     const a = actionFor(b);
-    assert.equal(a.default_title, 'Open usermods');
+    assert.equal(a.default_title, 'Open VibeExtensions');
     assert.deepEqual(Object.keys(a.default_icon!).sort(), ['128', '16', '32', '48']);
   }
 });
@@ -68,7 +68,7 @@ test('what both builds share is shared', () => {
   const chrome = buildManifest('chrome');
   const safari = buildManifest('safari');
   for (const m of [chrome, safari]) {
-    assert.equal(m.name, 'usermods');
+    assert.equal(m.name, 'VibeExtensions');
     assert.deepEqual(m.host_permissions, ['<all_urls>']);
     assert.equal(m.options_ui?.page, 'dashboard.html');
     assert.equal(m.options_ui?.open_in_tab, true);

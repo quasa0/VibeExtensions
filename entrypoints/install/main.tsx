@@ -24,7 +24,7 @@ function Page() {
       <div className="page-head">
         <div>
           <div className="wordmark">
-            usermods
+            VibeExtensions
           </div>
           <h2>Review update</h2>
         </div>
@@ -48,7 +48,7 @@ function InstallPage() {
 
   useEffect(() => {
     if (!url) {
-      setError('No script URL. Open a .user.js link, or install from the usermods side panel.');
+      setError('No script URL. Open a .user.js link, or install from the VibeExtensions side panel.');
       return;
     }
     if (!isInstallableUrl(url)) {
@@ -94,7 +94,7 @@ function InstallPage() {
       <div className="page-head">
         <div>
           <div className="wordmark">
-            usermods
+            VibeExtensions
           </div>
           <h2>Install userscript</h2>
         </div>
@@ -116,7 +116,7 @@ function InstallPage() {
           <div className="desc">
             {installed
               ? `“${preview.name}” is updated${preview.version ? ` to v${preview.version}` : ''}. It will run the next time you load a page it matches.`
-              : `“${preview.name}” is installed and enabled. It will run the next time you load a page it matches. Manage it from the usermods side panel.`}
+              : `“${preview.name}” is installed and enabled. It will run the next time you load a page it matches. Manage it from the VibeExtensions side panel.`}
           </div>
           <div className="row">
             <button className="btn primary" onClick={() => void closeTab()}>Close tab</button>

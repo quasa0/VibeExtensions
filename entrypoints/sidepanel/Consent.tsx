@@ -19,7 +19,7 @@ export function Consent({ onAccept, onDismiss }: { onAccept: () => void; onDismi
       <div>
         <div className="label">Before your first message</div>
         <p style={{ margin: 0, color: 'var(--text-2)', fontSize: 'var(--fs-meta)' }}>
-          To change a page, usermods has to show the model what is on it. Here is exactly what that means.
+          To change a page, VibeExtensions has to show the model what is on it. Here is exactly what that means.
         </p>
       </div>
 
@@ -48,7 +48,7 @@ export function Consent({ onAccept, onDismiss }: { onAccept: () => void; onDismi
           With more than one connected, each message goes only to the one named {modelWhere}.
         </p>
         <span className="muted" style={{ fontSize: 'var(--fs-meta)' }}>
-          Nothing is sent to the author of usermods. There is no usermods account, no usermods server, and no
+          Nothing is sent to the author of VibeExtensions. There is no VibeExtensions account, no VibeExtensions server, and no
           analytics or telemetry of any kind.
         </span>
       </div>
@@ -63,7 +63,7 @@ export function Consent({ onAccept, onDismiss }: { onAccept: () => void; onDismi
       </div>
 
       <p className="muted" style={{ margin: 0, fontSize: 'var(--fs-meta)' }}>
-        usermods is open source and MIT licensed, so you can read all of this in the code.
+        VibeExtensions is open source and MIT licensed, so you can read all of this in the code.
       </p>
 
       <div className="row">

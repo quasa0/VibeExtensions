@@ -378,7 +378,7 @@ export function problemMessage(problem: SelectionProblem, label = ''): string {
     case 'removed':
       return `The provider this chat was using${label ? ` (${label})` : ''} was removed. Pick another model to continue.`;
     case 'unavailable':
-      return `${label || 'That provider'} is not available in this build of usermods. Pick another model to continue.`;
+      return `${label || 'That provider'} is not available in this build of VibeExtensions. Pick another model to continue.`;
     case 'signed-out':
       return `You are signed out of ${named}. Sign in again in Settings, or pick another model.`;
     case 'needs-key':

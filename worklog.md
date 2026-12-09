@@ -75,3 +75,11 @@ Verification
 Runtime assumptions and blockers
 - Playwright Chromium was installed into `~/Library/Caches/ms-playwright` for the smoke harness.
 - Remaining Vercel-style work if wanted: the Mods screen still stacks outlined cards, and the icon is still the pixel mark.
+
+
+## 2026-12-10 — Rebrand to VibeExtensions, monochrome logo, and README refresh
+
+- **Logo:** Designed a black-and-white circular icon in Paper (`VibeExtensions — Logo`) matching fastclips' rounded corner viewfinder brackets with a bold solid black extension puzzle block and 4-point spark negative-space cutout. Exported transparent-corner RGBA PNGs across `16`, `32`, `48`, `96`, `128`, `256`, `512` into `public/icon/` plus `docs/logo.svg` and `docs/logo.png`.
+- **Rebrand:** Updated extension manifest (`lib/manifest.ts`), HTML titles, Dashboard/Install/Consent/Settings/Share/Banner copy, and `package.json` to **VibeExtensions**. Kept internal storage keys, message protocol prefixes, and build flags intact so existing user data and mods are preserved. Removed `text-transform: lowercase` on wordmarks and modernized `lib/pageui.ts` floating install banner & share hints to monochrome.
+- **Screenshots & Docs:** Regenerated all desktop screenshots (`01`–`17`, dark and light) and rewrote `README.md` and `docs/screenshots.md` for `quasa0/VibeExtensions`.
+- **Checks:** `npm run typecheck` clean, `npm test` 1,322/1,322 pass, all screenshot & end-to-end flows (`dashboard`, `artifact`, `share`, `banner`, `updates`) pass, `npm run build` clean (1.39 MB).

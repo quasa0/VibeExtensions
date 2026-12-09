@@ -362,7 +362,7 @@ export function isDismissed(list: string[] | undefined, href: string): boolean {
 /** The banner's words. */
 export function bannerText(script: DetectedScript, state: InstallState): { message: string; action: string | null } {
   const name = script.name || 'this userscript';
-  if (state.kind === 'installed') return { message: `“${name}” is installed in usermods.`, action: null };
-  if (state.kind === 'update') return { message: `usermods has “${name}” v${state.from}. This page has v${state.to}.`, action: `Update to v${state.to}` };
-  return { message: `usermods can install “${name}”.`, action: 'Install' };
+  if (state.kind === 'installed') return { message: `“${name}” is installed in VibeExtensions.`, action: null };
+  if (state.kind === 'update') return { message: `VibeExtensions has “${name}” v${state.from}. This page has v${state.to}.`, action: `Update to v${state.to}` };
+  return { message: `VibeExtensions can install “${name}”.`, action: 'Install' };
 }

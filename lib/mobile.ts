@@ -66,7 +66,7 @@ export function targetChip(url: string): TargetChip {
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
     // A browser page, an extension page, a PDF viewer. Content scripts do not run on these, so
     // nothing usermods offers will work, and saying which kind of page it is beats a blank chip.
-    return { host: '', path: '', fallback: `usermods cannot run on ${parsed.protocol.replace(':', '')}: pages`, live: false };
+    return { host: '', path: '', fallback: `VibeExtensions cannot run on ${parsed.protocol.replace(':', '')}: pages`, live: false };
   }
   const path = `${parsed.pathname}${parsed.search}`.replace(/^\/$/, '');
   return { host: parsed.hostname.replace(/^www\./, ''), path, fallback: '', live: true };

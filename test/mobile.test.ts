@@ -58,7 +58,7 @@ test('a page usermods cannot reach says so instead of showing a blank', () => {
     const t = targetChip(url);
     assert.equal(t.live, false);
     assert.equal(t.host, '');
-    assert.match(t.fallback, /usermods cannot run on/);
+    assert.match(t.fallback, /VibeExtensions cannot run on/);
   }
   assert.match(targetChip('chrome://extensions').fallback, /chrome: pages/);
 });

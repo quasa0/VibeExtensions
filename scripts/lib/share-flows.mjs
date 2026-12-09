@@ -283,7 +283,7 @@ export async function shareFlow({ launch, openPanel, openSite, log, outDir, capt
     // The user presses the site's own button; the save lands on the gist's page and is remembered.
     await tab.locator('button', { hasText: 'Create secret gist' }).click();
     const savedText = await hintText(tab, 'usermods-hint-saved');
-    if (!savedText?.includes('usermods remembered this gist')) fail(`saved hint read ${JSON.stringify(savedText)}`);
+    if (!savedText?.includes('VibeExtensions remembered this gist')) fail(`saved hint read ${JSON.stringify(savedText)}`);
     const [gistId] = [...gist.gists.keys()];
     const raw = `https://gist.githubusercontent.com/${USER}/${gistId}/raw/wide-wiki.user.js`;
     const after = await until('the gist to be recorded on the mod', async () => {
@@ -368,7 +368,7 @@ export async function shareFlow({ launch, openPanel, openSite, log, outDir, capt
     gist.signedIn = false;
     tab = await pick('Quiet HN', 'export-gist');
     const inText = await hintText(tab, 'usermods-hint-signin');
-    if (inText !== 'Sign in to GitHub, then usermods will fill this in.') fail(`sign-in hint read ${JSON.stringify(inText)}`);
+    if (inText !== 'Sign in to GitHub, then VibeExtensions will fill this in.') fail(`sign-in hint read ${JSON.stringify(inText)}`);
     gist.signedIn = true;
     await tab.goto('https://gist.github.com/');
     await hintText(tab, 'usermods-hint-filled');
@@ -468,7 +468,7 @@ export async function bannerFlow({ launch, log, outDir, capture = false }) {
 
     // (a) A gist with a .user.js file.
     await page.goto(GIST);
-    if ((await bannerText()) !== 'usermods can install “Pinterest Dark (Polished)”.') fail(`gist banner read ${JSON.stringify(await bannerText())}`);
+    if ((await bannerText()) !== 'VibeExtensions can install “Pinterest Dark (Polished)”.') fail(`gist banner read ${JSON.stringify(await bannerText())}`);
     // Install opens the install page on the always-latest raw URL. Nothing is installed by it.
     const [install] = await Promise.all([b.ctx.waitForEvent('page', { timeout: 10_000 }), page.locator('[data-usermods="banner"] [data-testid="usermods-banner-action"]').click()]);
     await install.waitForLoadState('domcontentloaded');
@@ -479,7 +479,7 @@ export async function bannerFlow({ launch, log, outDir, capture = false }) {
 
     // (c) A plain-text raw script, not caught by the .user.js redirect.
     await page.goto(PASTE);
-    if ((await bannerText()) !== 'usermods can install “Pinterest Dark (Polished)”.') fail('no banner on the raw text page');
+    if ((await bannerText()) !== 'VibeExtensions can install “Pinterest Dark (Polished)”.') fail('no banner on the raw text page');
     if (capture) {
       await page.waitForTimeout(300);
       await page.screenshot({ path: path.join(outDir, '16-install-banner.png') });
@@ -488,7 +488,7 @@ export async function bannerFlow({ launch, log, outDir, capture = false }) {
 
     // (b) A GitHub blob page.
     await page.goto(BLOB);
-    if ((await bannerText()) !== 'usermods can install “acacia. BONUS”.') fail(`blob banner read ${JSON.stringify(await bannerText())}`);
+    if ((await bannerText()) !== 'VibeExtensions can install “acacia. BONUS”.') fail(`blob banner read ${JSON.stringify(await bannerText())}`);
 
     // Installed, and an update available.
     await setMods([pinterest('0.1')]);

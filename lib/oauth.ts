@@ -101,10 +101,10 @@ export function fetchFailureMessage(kind: OAuthKind, safari: boolean, host?: str
   const hosts = host ?? AUTH_HOSTS[kind].join(' and ');
   if (!safari) return `Could not reach ${hosts}. Check your internet connection and try again.`;
   return (
-    `Could not reach ${hosts}. Safari asks per website, so this usually means usermods is not allowed on ` +
-    `${host ?? AUTH_HOSTS[kind][0]} yet. Open Safari's settings for usermods and set it to Allow on Every Website ` +
-    `(iPhone and iPad: Settings > Apps > Safari > Extensions > usermods; Mac: Safari > Settings > Extensions > ` +
-    `usermods > Edit Websites). If it is already allowed, check your internet connection.`
+    `Could not reach ${hosts}. Safari asks per website, so this usually means VibeExtensions is not allowed on ` +
+    `${host ?? AUTH_HOSTS[kind][0]} yet. Open Safari's settings for VibeExtensions and set it to Allow on Every Website ` +
+    `(iPhone and iPad: Settings > Apps > Safari > Extensions > VibeExtensions; Mac: Safari > Settings > Extensions > ` +
+    `VibeExtensions > Edit Websites). If it is already allowed, check your internet connection.`
   );
 }
 

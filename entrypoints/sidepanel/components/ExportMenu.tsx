@@ -67,11 +67,11 @@ export function useModShare({ onStatus, onError, onChanged }: { onStatus: (s: st
         } else if (msg.kind === 'gist-missing') {
           if (m) setMissingGist(m);
         } else if (msg.kind === 'signin') {
-          onStatus(`Sign in on the ${msg.target === 'gist' ? 'GitHub' : 'Greasy Fork'} tab; usermods fills the form in when it appears.`);
+          onStatus(`Sign in on the ${msg.target === 'gist' ? 'GitHub' : 'Greasy Fork'} tab; VibeExtensions fills the form in when it appears.`);
         } else if (msg.kind === 'filled') {
           onStatus(`Filled in. Press the site's own ${msg.target === 'gist' ? 'Create/Update gist' : 'Post'} button to save it.`);
         } else if (msg.kind === 'fallback') {
-          onStatus(`usermods could not fill that page in. Paste the script there (the page has a Copy button).`);
+          onStatus(`VibeExtensions could not fill that page in. Paste the script there (the page has a Copy button).`);
         }
       });
     };
@@ -101,10 +101,10 @@ export function useModShare({ onStatus, onError, onChanged }: { onStatus: (s: st
         target === 'gist'
           ? p.mode === 'update'
             ? `Opened the gist's editor with v${p.version}.`
-            : 'Opened a new gist. usermods fills it in when it loads.'
+            : 'Opened a new gist. VibeExtensions fills it in when it loads.'
           : p.mode === 'update'
             ? `Opened Greasy Fork's new-version form with v${p.version}.`
-            : "Opened Greasy Fork's post form. usermods fills it in when it loads.",
+            : "Opened Greasy Fork's post form. VibeExtensions fills it in when it loads.",
       );
       onChanged?.();
     } catch (e) {

@@ -31,7 +31,6 @@
   font-size: 30px;
   font-weight: var(--fw-heading);
   margin: 0;
-  text-transform: lowercase;
   color: var(--text-1);
 }
 

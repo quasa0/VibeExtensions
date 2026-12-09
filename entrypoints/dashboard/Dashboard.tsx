@@ -167,7 +167,7 @@ export function Dashboard() {
       <div className="dash-inner">
         <header className="dash-head">
           <h1>
-            usermods
+            VibeExtensions
           </h1>
           <span className="sub">every chat and every mod, in one place</span>
           <ThemeToggle />

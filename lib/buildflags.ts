@@ -76,7 +76,7 @@ export function providerAvailable(kind: string, subscriptionsOff: boolean = SUBS
 export function unavailableProviderMessage(kind: string, safariBuild: boolean = SAFARI_BUILD): string {
   const vendor = kind === 'chatgpt' ? 'ChatGPT' : kind === 'xai' ? 'SuperGrok / xAI' : kind;
   const store = safariBuild ? 'App Store' : 'Chrome Web Store';
-  return `${vendor} subscription sign-in is not available in the ${store} build of usermods. Choose a provider with an API key in Settings, or install the GitHub build, which includes it.`;
+  return `${vendor} subscription sign-in is not available in the ${store} build of VibeExtensions. Choose a provider with an API key in Settings, or install the GitHub build, which includes it.`;
 }
 
 // A profile saved by a build that had subscriptions keeps its subscription connection when it is

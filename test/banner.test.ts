@@ -180,9 +180,9 @@ test('the banner on Greasy Fork speaks only when it has news; elsewhere it alway
 });
 
 test('the banner’s words', () => {
-  assert.deepEqual(bannerText(PIN, { kind: 'install' }), { message: 'usermods can install “Pinterest Dark (Polished)”.', action: 'Install' });
-  assert.deepEqual(bannerText(PIN, { kind: 'installed', modId: 'x', version: '0.1' }), { message: '“Pinterest Dark (Polished)” is installed in usermods.', action: null });
-  assert.deepEqual(bannerText(PIN, { kind: 'update', modId: 'x', from: '0.0.9', to: '0.1' }), { message: 'usermods has “Pinterest Dark (Polished)” v0.0.9. This page has v0.1.', action: 'Update to v0.1' });
+  assert.deepEqual(bannerText(PIN, { kind: 'install' }), { message: 'VibeExtensions can install “Pinterest Dark (Polished)”.', action: 'Install' });
+  assert.deepEqual(bannerText(PIN, { kind: 'installed', modId: 'x', version: '0.1' }), { message: '“Pinterest Dark (Polished)” is installed in VibeExtensions.', action: null });
+  assert.deepEqual(bannerText(PIN, { kind: 'update', modId: 'x', from: '0.0.9', to: '0.1' }), { message: 'VibeExtensions has “Pinterest Dark (Polished)” v0.0.9. This page has v0.1.', action: 'Update to v0.1' });
 });
 
 test('dismissals are per page, newest first, and capped', () => {

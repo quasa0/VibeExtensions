@@ -1,134 +1,144 @@
-<p align="center"><img src="docs/banner.png" alt="usermods. Your web. Your rules. Vibe-code userscripts in place." width="100%"></p>
+<p align="center">
+  <img src="docs/logo.png" alt="VibeExtensions logo" width="92" />
+</p>
 
-# usermods
+<h1 align="center">VibeExtensions</h1>
 
-**Vibe-code userscripts in place.** An open-source browser extension that lets you customize any website by chatting with the LLM of your choice.
+<p align="center">
+  <strong>Vibe-code browser extensions &amp; userscripts in place.</strong><br />
+  An open-source side-panel extension that lets you customize any website by chatting with the LLM of your choice.
+</p>
 
-<p align="center"><a href="https://chromewebstore.google.com/detail/usermods/dhmdjekbeinhhnfhcgnkgdpgdafpboic"><img src="docs/store-button.svg" alt="Add to Chrome: free on the Chrome Web Store" width="590"></a></p>
+<p align="center">
+  <a href="#install">Install</a> ·
+  <a href="#screenshots">Screenshots</a> ·
+  <a href="#features">Features</a> ·
+  <a href="docs/screenshots.md">Full Gallery</a> ·
+  <a href="#privacy">Privacy</a>
+</p>
 
-Open the side panel on any page, describe what you want changed, and usermods inspects the page, writes a userscript, tests it live, and hands it to you with *Try* and *Save* buttons. Saved mods run automatically on every matching page load. Export them as standard `.user.js` files, share them as a GitHub gist or on Greasy Fork from your own signed-in tab (usermods fills the form; you press the button), install ones from Greasy Fork or any page that offers one, or [migrate your whole Tampermonkey library in one file](docs/guide.md#migrating-from-tampermonkey).
+---
 
-Userscripts, userstyles, usermods.
+Open the side panel on any page, describe what you want changed, and **VibeExtensions** inspects the live DOM, writes a userscript, tests it in place, and gives you **Try** and **Save** buttons. Saved mods run automatically on every matching page load. Export them as standard `.user.js` files, share to GitHub Gist or Greasy Fork, install outside userscripts with a permission preview, or [migrate your Tampermonkey library in one file](docs/guide.md#migrating-from-tampermonkey).
 
-https://github.com/user-attachments/assets/b2102d80-e0ff-447f-a1c9-9c62583c4786
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/01-chat-proposal.png" alt="VibeExtensions side panel in dark mode showing humanized tool rows, a proposed mod card, a single-line draft bar with Try and Save, and a rounded composer." />
+      <sub><b>Chat in place (dark).</b> Humanized tool log, inline proposal card, compact draft bar, and a clean composer.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/01-chat-proposal-light.png" alt="VibeExtensions side panel in light mode." />
+      <sub><b>Light and dark.</b> Follows your OS theme automatically, with a one-click cycle between Dark, Light, and System.</sub>
+    </td>
+  </tr>
+</table>
 
-<p align="center"><img src="docs/screenshots/hero-github.png" alt="usermods in the Chrome side panel next to a GitHub repository page, mid-conversation: a proposed mod that collapses the file list is saved and enabled, and the user is asking for a follow-up change." width="100%"></p>
+## Features
 
-## Why
-
-- **Any backend.** Anthropic's API, OpenAI, OpenRouter, or anything OpenAI-compatible: Ollama, LM Studio, vLLM, mlx_lm. Your key, your machine, no account, no hosted service.
-- **Use the subscription you already pay for.** Sign in with ChatGPT (Plus, Pro, Team) or SuperGrok / X Premium+ straight from Settings. No API key, no local proxy, no per-token bill. (From version 0.1.2 in the Chrome Web Store; 0.1.1 leaves it out.)
-- **The model actually sees the page.** It reads a pruned DOM, lists elements, reads computed styles, takes screenshots, and runs scripts to test its work before proposing anything.
-- **One-off tasks too.** "Scroll to the bottom, open every carousel, and give me download links for all the photos" runs as a script, no mod required.
-- **Portable.** Mods are plain userscripts with a `==UserScript==` header. Nothing proprietary. **MIT.**
-
-## Status
-
-Early, and working end to end: chat, page inspection, live testing, propose, save, run on load, edit an installed mod in chat, import and export. Version 0.1.1 is live on the [Chrome Web Store](https://chromewebstore.google.com/detail/usermods/dhmdjekbeinhhnfhcgnkgdpgdafpboic); the Safari build runs on Mac, iPhone and iPad. See [Roadmap](docs/roadmap.md).
+- **Real page inspection &amp; live testing** — Reads a pruned DOM, queries elements, inspects computed styles, captures tab screenshots, and tests scripts live before proposing a mod you can **Try** and **Save**.
+- **Instant steering, never queued** — Sending a message while the model is still replying interrupts the current turn and steers immediately, keeping the partial reply intact.
+- **Inline thinking &amp; work log** — Reasoning traces sit cleanly inline inside the transcript (collapsible) alongside compact tool rows and a live working status line.
+- **Fast mode &amp; Thinking controls** — Toggle **Fast** mode on supported Anthropic, OpenAI, and ChatGPT/Codex models (with automatic fallback), and adjust reasoning effort per chat right from the composer.
+- **Any provider, API key or subscription** — Anthropic, OpenAI, xAI, OpenRouter, any OpenAI-compatible local server (Ollama, LM Studio, vLLM, mlx_lm), plus optional ChatGPT and SuperGrok sign-in. Switch models mid-conversation.
+- **Point at elements &amp; attach images** — One-click element picker drops an `@selector` chip straight into the composer; paste or drop mockups and screenshots directly.
+- **Drafts with versions &amp; diffs** — Every revision stacks into a single draft bar with version switching, line-by-line diffs, and undoable rollback.
+- **Edit any installed mod in chat** — Open any saved or imported userscript back into chat and update it in place with stored `GM_*` values intact.
+- **Standard `.user.js` &amp; Tampermonkey migration** — Plain `==UserScript==` format with `GM_*` compatibility, `@require`, `@resource`, `@connect`, Gist/Greasy Fork sharing, and one-file backup import.
+- **Full-tab Dashboard &amp; Safari support** — Search every chat and mod across every site in a full tab, or build for Safari on macOS, iPhone, and iPad.
 
 ## Screenshots
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/02-chat-refs.png" alt="The composer holding an @img.mw-file-element chip produced by the element picker.">
-      <sub><b>Point at an element.</b> <b>+</b> → <i>Point at element</i>, then click one on the page: an <code>@reference</code> drops into your message, so you can say "this" and mean it.</sub>
+      <img src="docs/screenshots/02-chat-refs.png" alt="The composer holding an @img.mw-file-element chip produced by the one-click element picker." />
+      <sub><b>Point at an element.</b> Click the target icon in the composer and click anything on the page to drop an <code>@reference</code> chip into your prompt.</sub>
     </td>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/12-model-picker.png" alt="The model dropdown open from the chip in the chat bar: a filter field, the models of two connected providers grouped under their names, and a Thinking row.">
-      <sub><b>Pick the model in the chat.</b> One chip holds every connected provider's models and the Thinking level. Change it mid-conversation and the next turn goes to the new one.</sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <img src="docs/screenshots/03-mods.png" alt="The Mods view listing three saved mods, split into the ones matching this site and the rest.">
-      <sub><b>Mods.</b> Saved scripts, split by whether they match the page you are on. Toggle, run, export or delete each one.</sub>
-    </td>
-    <td width="50%" valign="top">
-      <img src="docs/screenshots/05-install.png" alt="The install page previewing a script fetched from Greasy Fork, with its matches, GM permissions and required library.">
-      <sub><b>Installing an outside script.</b> A <code>.user.js</code> link shows what it matches, what it is granted and what it loads, before anything is saved.</sub>
+      <img src="docs/screenshots/12-model-picker.png" alt="The model picker open from the composer footer, listing models grouped by connected provider." />
+      <sub><b>Switch models mid-chat.</b> Filter across all connected providers, set Thinking effort, and toggle Fast mode where supported.</sub>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/07-dashboard.png" alt="The dashboard, showing the overview strip, chats grouped by host, and a transcript preview.">
-      <sub><b>Dashboard.</b> Every chat and every mod across every site, in a full tab.</sub>
+      <img src="docs/screenshots/10-artifact-diff.png" alt="The draft bar expanded to show version chips and a line-by-line diff against the previous version." />
+      <sub><b>Versions &amp; line diffs.</b> Expand the draft bar above the composer to inspect code, compare revisions, or roll back.</sub>
     </td>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/01-chat-proposal-light.png" alt="The proposal conversation in the day theme: white panels on a cool blue-white page, a blue active tab and the hero card edged in magenta.">
-      <sub><b>Light and dark.</b> The panel follows your OS, and day is its own design pass rather than night inverted.</sub>
+      <img src="docs/screenshots/03-mods.png" alt="The Mods view listing saved mods split by current site and other sites, with toggle switches and an Import button." />
+      <sub><b>Mods.</b> Installed scripts split by current site vs. others, with quick toggles, Edit in chat, export, and <code>+ Import</code>.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/04-settings.png" alt="Settings showing connected providers, context budget, theme, and privacy controls." />
+      <sub><b>Settings.</b> Connect multiple API-key, local, or subscription providers and tune context budget, theme, and update checks.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/07-dashboard.png" alt="The full-tab Dashboard showing overview stats, chats grouped by site, and a transcript preview." />
+      <sub><b>Dashboard.</b> Every chat and every mod across every site in a full tab, with search, preview, bulk actions, and source editing.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/05-install.png" alt="The install preview page for an external .user.js script showing match patterns, GM permissions, and required libraries." />
+      <sub><b>Safe external installs.</b> Opening a <code>.user.js</code> link previews matches, <code>GM_*</code> permissions, and <code>@require</code> libraries before anything saves.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/13-markdown.png" alt="Markdown rendering in chat with fenced code blocks, copy buttons, tables, lists, and blockquotes." />
+      <sub><b>Rich markdown transcripts.</b> Sanitized lists, tables, blockquotes, and code blocks with one-click copy.</sub>
     </td>
   </tr>
 </table>
 
-More, including every screen in both themes and the iPhone build: **[docs/screenshots.md](docs/screenshots.md)**.
+See every screen in both themes, export/share flows, and mobile captures in **[docs/screenshots.md](docs/screenshots.md)**.
 
-## Features
+## Install
 
-- **Chat that inspects the page and writes a mod** — it reads the real DOM, tries things with `run_script`, tests the finished script the way the saved mod will run (on a fresh page load when that matters), and only then proposes something you can Try and Save. The proposal says how it was tested.
-- **Any provider, including subscriptions** — Anthropic, OpenAI, xAI, OpenRouter, any OpenAI-compatible endpoint, ChatGPT and SuperGrok sign-in. Connect several; pick the model and its thinking level per chat, and switch mid-conversation.
-- **Edit any installed mod in chat** — including ones you imported. *Update mod* writes back over the same mod, header and stored values intact.
-- **Tampermonkey import and GM compatibility** — one backup file brings the whole library across, with the `GM_*` API, `@require`, `@resource` and `@connect` the scripts expect.
-- **Images and screenshots** — paste or drop a mockup into the composer, and the model can capture the tab to check its own work. Text-only endpoints are detected and told to work structurally instead.
-- **Drafts with versions** — each chat keeps one draft mod with a version strip, line diffs and an undoable roll back.
-- **Dashboard** — every chat and every mod across every site in a full tab, with search, bulk actions and a source editor.
-- **Safari** — the same extension on Mac, iPhone and iPad, subscription sign-in included.
-
-## Install from the Chrome Web Store
-
-Requires Chrome 135+.
-
-1. **[Add usermods to Chrome](https://chromewebstore.google.com/detail/usermods/dhmdjekbeinhhnfhcgnkgdpgdafpboic).**
-2. Open `chrome://extensions`, click **Details** on usermods, and turn on **Allow User Scripts**. Chrome requires this toggle for any extension that runs user scripts, including Tampermonkey.
-3. Click the usermods icon to open the side panel **on that tab**. Go to **Settings**, click a preset under **Add provider**, and paste a key (or a local server URL). It saves as you type. Back in **Chat**, the model is the chip in the chat bar.
-
-Signing in with ChatGPT or SuperGrok instead of using a key arrives in the store with version 0.1.2. Until then, install from source for it.
-
-## Install (from source)
-
-Requires Node 22+ and Chrome 135+.
+Requires **Node 22+** and a **Chromium 135+** browser (Chrome, Helium, Brave, Arc, Edge, etc.).
 
 ```sh
+git clone https://github.com/quasa0/VibeExtensions.git
+cd VibeExtensions
 npm install
 npm run build
 ```
 
-Then in Chrome:
+Then load the built extension:
 
-1. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, and pick `.output/chrome-mv3`.
-2. Click **Details** on usermods and turn on **Allow User Scripts**. Chrome requires this toggle for any extension that runs user scripts, including Tampermonkey.
-3. Click the usermods icon to open the side panel **on that tab**. Go to **Settings**, click a preset under **Add provider**, and paste a key (or a local server URL). It saves as you type. Back in **Chat**, the model is the chip in the chat bar.
+1. Open `chrome://extensions` (or `helium://extensions`), turn on **Developer mode** (top right), click **Load unpacked**, and select `.output/chrome-mv3`.
+2. Open **Details** on **VibeExtensions** and turn on **Allow User Scripts**. Chromium requires this toggle for any extension that executes user scripts.
+3. Click the **VibeExtensions** icon in your toolbar to open the side panel, go to **Settings** (via `… → Settings`), and add a provider (API key, local server URL, or subscription sign-in).
 
-For Safari, `node scripts/safari-xcode.mjs doctor` says what your Xcode allows, and `simulator` / `mac` build it. One app, one extension, both platforms, subscription sign-in included — **[docs/safari.md](docs/safari.md)** has the build, the install steps, the limitations and what has actually been seen running.
+> **Safari (macOS, iOS, iPadOS):** Run `node scripts/safari-xcode.mjs doctor` to check your Xcode setup. See **[docs/safari.md](docs/safari.md)** for full Safari build instructions and platform notes.
 
-## Learn more
+## Development &amp; Tests
 
-- **[docs/guide.md](docs/guide.md)** — using usermods: providers, picking the model and thinking level, subscriptions, editing a mod, importing and migrating, images, the dashboard, where the panel opens.
-- **[docs/gm-api.md](docs/gm-api.md)** — the `GM_*` compatibility table, `@connect`, and the page world.
-- **[docs/architecture.md](docs/architecture.md)** — how it works: the agent loop, drafts, compaction, storage, the test harness, security notes.
-- **[docs/safari.md](docs/safari.md)** — the Safari build, its limitations and what has been seen running.
-- **[docs/screenshots.md](docs/screenshots.md)** — the full gallery. **[docs/design.md](docs/design.md)** — the style guide.
-- **[docs/roadmap.md](docs/roadmap.md)** — what is next. **[CHANGELOG.md](CHANGELOG.md)** — what changed.
+```sh
+npm run typecheck      # TypeScript check
+npm test               # 1,300+ unit & design-contrast tests
+npm run smoke          # Playwright end-to-end browser smoke flows
+npm run screenshots    # Regenerate side-panel & dashboard screenshots
+npm run build          # Production Chromium MV3 bundle (.output/chrome-mv3)
+```
+
+## Docs
+
+- **[docs/guide.md](docs/guide.md)** — Providers, models, thinking, editing mods, Tampermonkey migration, images, and dashboard.
+- **[docs/gm-api.md](docs/gm-api.md)** — `GM_*` API compatibility, `@connect`, and execution worlds.
+- **[docs/architecture.md](docs/architecture.md)** — Agent loop, drafts, compaction, storage, and security model.
+- **[docs/safari.md](docs/safari.md)** — Safari macOS / iOS / iPadOS build and limitations.
+- **[docs/screenshots.md](docs/screenshots.md)** — Full screenshot gallery.
 
 ## Privacy
 
-usermods has no server, no account and no telemetry. The author receives nothing. To change a page, the model has to see it, so when you send a message usermods sends — **directly from your browser to the provider you picked for that chat, and nowhere else** — your message, the page's address and title, a pruned copy of its HTML, details of elements it looks up or you point at, and a screenshot of the visible tab when the model asks for one. If the page is your mailbox or your bank, that content goes too; close the panel on pages you would rather not share. Point usermods at a local model and nothing leaves the machine at all.
+VibeExtensions has **no server, no account, and no telemetry**. When you chat on a page, your message, page URL/title, pruned HTML, inspected elements, attached images, and requested screenshots are sent **directly from your browser to the LLM provider you selected for that chat, and nowhere else**. Point it at a local model (Ollama, LM Studio) and nothing leaves your machine.
 
-Your API key, subscription tokens, saved mods, their `GM_setValue` stores and your chat history all live in extension local storage on your device. Keys and tokens are sent only to the endpoint they authenticate.
+API keys, OAuth tokens, saved mods, `GM_*` stores, and chat history stay in your browser's local extension storage. Close the side panel on sensitive pages (webmail, banking, medical) you prefer not to share with an external LLM. Full details in [PRIVACY.md](PRIVACY.md).
 
-The panel says all of this in the side panel before your first message, and the notice is always available again from Settings → *Review data notice*. The full policy is in [PRIVACY.md](PRIVACY.md); the Chrome Web Store submission material is in [docs/store/](docs/store/).
+## Credits &amp; License
 
-## Contributing
+Forked from [kballenegger/usermods](https://github.com/kballenegger/usermods) and redesigned &amp; extended as **VibeExtensions**.
 
-Issues and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers the setup, the npm
-scripts, where everything lives, how to add a provider, and the one hard rule: every fix lands with a
-regression test. The [Code of Conduct](CODE_OF_CONDUCT.md) sets out how this project is run and the
-one line it draws.
-
-## Author
-
-Made by [Kenneth Ballenegger](https://github.com/kballenegger).
-
-## License
-
-MIT © Kenneth Ballenegger
+**MIT License** — see [LICENSE](LICENSE).

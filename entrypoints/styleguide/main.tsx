@@ -85,7 +85,7 @@ function Guide() {
   return (
     <div className="sg">
       <header className="sg-head">
-        <h1>usermods</h1>
+        <h1>VibeExtensions</h1>
         <p>
           The living specimen. Every component here is drawn by the stylesheets the extension ships,
           so what you see is what users get.
@@ -109,7 +109,7 @@ function Guide() {
       >
         <Row title="Headings and labels">
           <div className="sg-demo col">
-            <div style={{ fontSize: 'var(--fs-title)', fontWeight: 'var(--fw-heading)' }}>usermods</div>
+            <div style={{ fontSize: 'var(--fs-title)', fontWeight: 'var(--fw-heading)' }}>VibeExtensions</div>
             <div className="label">Section label, 13px medium</div>
             <div style={{ fontSize: 'var(--fs-stat)', fontWeight: 'var(--fw-heading)', fontVariantNumeric: 'tabular-nums' }}>
               3/3
@@ -277,7 +277,7 @@ function Guide() {
             Context budget (tokens)
             <input defaultValue="120000" />
             <span>
-              How much conversation to send the model before usermods compacts it. Lower is cheaper
+              How much conversation to send the model before VibeExtensions compacts it. Lower is cheaper
               and faster; higher keeps more of the chat in front of the model.
             </span>
           </label>
@@ -300,7 +300,7 @@ function Guide() {
         */}
         <div className="install-col">
           <div className="notice">
-            usermods needs the userScripts API. Turn on Allow User Scripts in the extension's details.
+            VibeExtensions needs the userScripts API. Turn on Allow User Scripts in the extension's details.
           </div>
           <div className="error">Error: the script could not be fetched.</div>
           <div className="ok">Saved and enabled.</div>

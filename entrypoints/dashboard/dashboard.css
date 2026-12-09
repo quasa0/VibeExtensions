@@ -54,7 +54,6 @@
   font-size: var(--fs-title);
   margin: 0;
   font-weight: var(--fw-heading);
-  text-transform: lowercase;
   color: var(--text-1);
 }
 .dash-head .sub {

@@ -58,7 +58,7 @@ export const ATTACHMENT_DROPPED_PANEL_NOTE =
 
 /** The one-line note the panel shows the first time Auto discovers a text-only backend. */
 export const VISION_FALLBACK_PANEL_NOTE =
-  'This model does not accept images, so the request was sent again without them. usermods will leave images out for this endpoint from now on; change that under Images in Settings.';
+  'This model does not accept images, so the request was sent again without them. VibeExtensions will leave images out for this endpoint from now on; change that under Images in Settings.';
 
 // ---------------------------------------------------------------------------
 // The classifier

@@ -221,7 +221,7 @@ function run(script: ScriptToRun, bridge: unknown, report: (out: unknown) => voi
     return;
   }
   if (!evalAllowed()) {
-    reportBlocked(script, `This page's Content-Security-Policy stops usermods evaluating scripts here.`);
+    reportBlocked(script, `This page's Content-Security-Policy stops VibeExtensions evaluating scripts here.`);
     return;
   }
   try {

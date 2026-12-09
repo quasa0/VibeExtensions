@@ -12,55 +12,54 @@ const STYLE = `
 :host { all: initial; }
 * { box-sizing: border-box; }
 .box {
-  --bg: #F7F9FF; --fg: #030B16; --muted: #3A4458; --edge: #1008C8; --shadow: #1008C8;
-  --btn-bg: #1008C8; --btn-fg: #FFFFFF; --ghost-fg: #1008C8; --ring: #1008C8;
+  --bg: #FFFFFF; --fg: #171717; --muted: #666666; --edge: rgba(0,0,0,0.14);
+  --btn-bg: #171717; --btn-fg: #FFFFFF; --ghost-fg: #171717; --ring: #0070F3;
   font: 400 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   color: var(--fg);
   background: var(--bg);
-  border: 2px solid var(--edge);
-  border-radius: 2px;
-  box-shadow: 4px 4px 0 var(--shadow);
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.12);
   -webkit-font-smoothing: antialiased;
 }
 @media (prefers-color-scheme: dark) {
   .box {
-    --bg: #030B16; --fg: #E9F2FF; --muted: #A9B6CC; --edge: #AEFF24; --shadow: rgba(243,67,211,0.9);
-    --btn-bg: #AEFF24; --btn-fg: #030B16; --ghost-fg: #AEFF24; --ring: #AEFF24;
+    --bg: #141414; --fg: #EDEDED; --muted: #A1A1A1; --edge: rgba(255,255,255,0.14);
+    --btn-bg: #EDEDED; --btn-fg: #0A0A0A; --ghost-fg: #EDEDED; --ring: #3B82F6;
+    box-shadow: 0 8px 28px rgba(0,0,0,0.48);
   }
 }
 .mark {
-  font: 600 11px/1 "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-  letter-spacing: 0.02em;
-  color: var(--edge);
+  font: 600 12px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  color: var(--fg);
   flex: none;
 }
 .text { flex: 1 1 auto; min-width: 0; }
 .muted { color: var(--muted); }
-.mono { font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; overflow-wrap: anywhere; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; overflow-wrap: anywhere; }
 button {
-  font: 600 12px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-  letter-spacing: 0.02em;
-  min-height: 32px;
+  font: 500 12px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  min-height: 30px;
   padding: 0 12px;
-  border-radius: 2px;
-  border: 2px solid var(--btn-bg);
+  border-radius: 999px;
+  border: 1px solid var(--btn-bg);
   background: var(--btn-bg);
   color: var(--btn-fg);
   cursor: pointer;
   flex: none;
   -webkit-tap-highlight-color: transparent;
 }
-button.ghost { background: transparent; color: var(--ghost-fg); }
+button.ghost { background: transparent; color: var(--ghost-fg); border-color: var(--edge); }
 button.close {
-  min-width: 32px; padding: 0; background: transparent; border-color: transparent; color: var(--fg);
-  font-size: 18px; line-height: 1;
+  min-width: 30px; padding: 0; background: transparent; border-color: transparent; color: var(--muted);
+  font-size: 16px; line-height: 1;
 }
 button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 @media (pointer: coarse) {
   button { min-height: 44px; }
   button.close { min-width: 44px; }
 }
-.status { font: 600 12px/1 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; color: var(--edge); flex: none; }
+.status { font: 500 12px/1 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; color: var(--muted); flex: none; }
 `;
 
 function host(kind: 'hint' | 'banner'): { el: HTMLElement; root: ShadowRoot } {
@@ -130,11 +129,11 @@ export function showHint(opts: HintOptions): Hint {
   head.style.cssText = 'display: flex; align-items: center; gap: 8px;';
   const mark = document.createElement('span');
   mark.className = 'mark';
-  mark.textContent = 'usermods';
+  mark.textContent = 'VibeExtensions';
   const spacer = document.createElement('span');
   spacer.style.flex = '1';
   const close = button('×', 'close', 'usermods-hint-close');
-  close.setAttribute('aria-label', 'Dismiss the usermods hint');
+  close.setAttribute('aria-label', 'Dismiss the VibeExtensions hint');
   head.append(mark, spacer, close);
   const text = document.createElement('div');
   text.className = 'text';
@@ -235,7 +234,7 @@ export function showBanner(rows: BannerRow[], onClose: () => void): HTMLElement 
   const box = document.createElement('div');
   box.className = 'box';
   box.setAttribute('role', 'region');
-  box.setAttribute('aria-label', 'usermods');
+  box.setAttribute('aria-label', 'VibeExtensions');
   box.setAttribute('data-testid', 'usermods-banner');
   box.style.cssText =
     'position: fixed; top: 10px; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(760px, calc(100vw - 16px)); padding: 6px 6px 6px 12px; display: flex; flex-direction: column; gap: 4px;';
@@ -263,7 +262,7 @@ export function showBanner(rows: BannerRow[], onClose: () => void): HTMLElement 
     }
     if (i === 0) {
       const close = button('×', 'close', 'usermods-banner-close');
-      close.setAttribute('aria-label', 'Dismiss the usermods banner for this page');
+      close.setAttribute('aria-label', 'Dismiss the VibeExtensions banner for this page');
       close.addEventListener('click', () => {
         el.remove();
         onClose();

@@ -259,7 +259,7 @@ export function App({ surface = 'panel' }: AppProps = {}) {
       what is on screen.
     */
     const nav = (
-      <nav className="tabs popup-nav" aria-label="usermods">
+      <nav className="tabs popup-nav" aria-label="VibeExtensions">
         <button type="button" data-view="chat" aria-current={tab === 'chat' ? 'page' : undefined} className={tab === 'chat' ? 'active' : ''} onClick={() => setTab('chat')}>Chat</button>
         <button type="button" data-view="mods" aria-current={tab === 'mods' ? 'page' : undefined} className={tab === 'mods' ? 'active' : ''} onClick={() => setTab('mods')}>
           Mods
@@ -366,7 +366,7 @@ export function App({ surface = 'panel' }: AppProps = {}) {
           <div className="popup-body">{views}</div>
           {compact && menuOpen && (
             <Sheet title="Menu" onClose={() => setMenuOpen(false)} returnFocus={menuRef} testId="sheet-menu">
-              <nav className="sheet-list" aria-label="usermods">
+              <nav className="sheet-list" aria-label="VibeExtensions">
                 <SheetRow label="Chat" current={tab === 'chat'} onClick={() => go('chat')} action="view-chat" />
                 <SheetRow label="Mods" value={updateCount > 0 ? `${updateCount} update${updateCount === 1 ? '' : 's'}` : undefined} current={tab === 'mods'} onClick={() => go('mods')} action="view-mods" />
                 <SheetRow label="Settings" current={tab === 'settings'} onClick={() => go('settings')} action="view-settings" />
@@ -400,7 +400,7 @@ export function App({ surface = 'panel' }: AppProps = {}) {
   return (
     <ShellContext.Provider value={shell}>
       <div className="app" data-surface="panel">
-        <nav className="tabs" aria-label="usermods">
+        <nav className="tabs" aria-label="VibeExtensions">
           {tab === 'chat' ? (
             <div className="chat-slot" ref={setBarSlot} />
           ) : (
