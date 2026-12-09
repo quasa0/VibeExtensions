@@ -14,7 +14,8 @@ import { ModPicker } from './components/ModPicker';
 import { IDLE_ACTIVITY, activityFromEvent, allDisconnected, withActivity, withoutActivity, type ChatActivity } from '@/lib/activity';
 import { putBlobs } from '@/lib/blobs';
 import { archivedChats, isArchived, liveChats, loadItems, pickChatToShow, relativeTime, saveItems, titleFromText, type Chat as ChatRecord } from '@/lib/chats';
-import { ArchiveIcon, ChevronDownIcon, CloseIcon, DashboardIcon, DeleteIcon, EditModIcon, NewChatIcon, PlusIcon, RenameIcon, SendIcon, StopIcon, UnarchiveIcon } from './components/icons';
+import { ArchiveIcon, ArrowDownIcon, CheckIcon, ChevronDownIcon, CloseIcon, CopyIcon, DashboardIcon, DeleteIcon, EditModIcon, NewChatIcon, PlusIcon, RenameIcon, SendIcon, StopIcon, UnarchiveIcon } from './components/icons';
+import { ToolGlyph } from './components/ToolGlyph';
 import { MenuButton } from './components/Menu';
 import { Sheet, SheetRow } from './components/Sheet';
 import { useShell } from './shell';
@@ -175,6 +176,8 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
   const [renaming, setRenaming] = useState<string | null>(null);
   const renameRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const stickRef = useRef(true);
+  const [showJump, setShowJump] = useState(false);
   const portRef = useRef<chrome.runtime.Port | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   /** The chat the panel is showing, readable from the port listener, which outlives renders. */
@@ -406,9 +409,25 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
     return () => chrome.runtime.onMessage.removeListener(onMsg);
   }, []);
 
+  // Follow the reply only while the reader is at the bottom. Scrolling up to re-read pins the
+  // view where it is and offers a jump button; sending a message always returns to the bottom.
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ block: 'end' });
+    if (items[items.length - 1]?.kind === 'user') stickRef.current = true;
+    if (stickRef.current) bottomRef.current?.scrollIntoView({ block: 'end' });
   }, [items]);
+
+  function onMessagesScroll(e: React.UIEvent<HTMLDivElement>) {
+    const el = e.currentTarget;
+    const stuck = el.scrollHeight - el.scrollTop - el.clientHeight < 72;
+    stickRef.current = stuck;
+    setShowJump((prev) => (prev === !stuck ? prev : !stuck));
+  }
+
+  function jumpToBottom() {
+    stickRef.current = true;
+    setShowJump(false);
+    bottomRef.current?.scrollIntoView({ block: 'end', behavior: 'smooth' });
+  }
 
   // Every installed mod, for the empty state's shortcuts and the picker. It follows the storage key
   // rather than being read once, so a mod installed on the Mods tab is offered here immediately.
@@ -1610,7 +1629,7 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
           shell.barSlot,
         )}
       {!compact && !unsupported && host && shell.menuSlot && createPortal(<div className="chatbar">{chatActions}</div>, shell.menuSlot)}
-      <div className="messages" onDrop={onDrop} onDragOver={onDragOver} onDragLeave={() => setDragging(false)}>
+      <div className="messages" onScroll={onMessagesScroll} onDrop={onDrop} onDragOver={onDragOver} onDragLeave={() => setDragging(false)}>
         {/* Until the lookup resolves we do not know whether this host has a chat to restore, so
             neither the empty state nor a transcript is shown — the panel must not flash "describe
             how you want this page to change" over a conversation that is about to appear. */}
@@ -1621,9 +1640,27 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
               <>open a regular web page to start</>
             ) : (
               <>
-                describe how this page should change
-                <br />
-                <span className="muted">hide the sidebar · make the font bigger · add a button that copies the title</span>
+                <div className="empty-title">What should change on this page?</div>
+                <div className="empty-hint">Describe it. The change runs on the page, and you can keep it as a mod.</div>
+                <div className="suggestions" data-testid="suggestions">
+                  {SUGGESTIONS.map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      className="suggestion"
+                      onClick={() => {
+                        setText(s);
+                        requestAnimationFrame(() => {
+                          const ta = textareaRef.current;
+                          ta?.focus();
+                          ta?.setSelectionRange(s.length, s.length);
+                        });
+                      }}
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
               </>
             )}
           </div>
@@ -1658,14 +1695,17 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
           switch (it.kind) {
             case 'user':
               return (
-                <div key={i} className="msg user">
-                  {it.images && it.images.length > 0 && <SentImages images={it.images} onOpen={setViewing} />}
-                  {it.text}
-                  {it.refs && (
-                    <div className="row" style={{ marginTop: 8 }}>
-                      {it.refs.map((r) => <span key={r.token} className="chip ref" title={r.selector}>@{r.token} · {r.label}</span>)}
-                    </div>
-                  )}
+                <div key={i} className="msg-row user">
+                  <div className="msg user">
+                    {it.images && it.images.length > 0 && <SentImages images={it.images} onOpen={setViewing} />}
+                    {it.text}
+                    {it.refs && (
+                      <div className="row" style={{ marginTop: 8 }}>
+                        {it.refs.map((r) => <span key={r.token} className="chip ref" title={r.selector}>@{r.token} · {r.label}</span>)}
+                      </div>
+                    )}
+                  </div>
+                  {it.text && <CopyAction text={it.text} />}
                 </div>
               );
             case 'assistant':
@@ -1674,7 +1714,12 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
               // for the row still being written into — the last one, while this chat is busy — so
               // an unterminated ** or ``` renders as what it is about to become instead of
               // flickering between a paragraph and a code block on every delta. See Markdown.tsx.
-              return <div key={i} className="msg assistant"><Markdown text={it.text} streaming={busy && i === items.length - 1} /></div>;
+              return (
+                <div key={i} className="msg-row assistant">
+                  <div className="msg assistant"><Markdown text={it.text} streaming={busy && i === items.length - 1} /></div>
+                  {!(busy && i === items.length - 1) && it.text && <CopyAction text={it.text} />}
+                </div>
+              );
             case 'note':
               return <div key={i} className="label" style={{ textAlign: 'center' }}>{it.text}</div>;
             case 'model': {
@@ -1788,6 +1833,13 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
           </div>
         )}
         <div ref={bottomRef} />
+        {showJump && (
+          <div className="jump-wrap">
+            <button type="button" className="jump-btn" data-testid="jump-bottom" aria-label="Scroll to the latest message" title="Scroll to the latest message" onClick={jumpToBottom}>
+              <ArrowDownIcon />
+            </button>
+          </div>
+        )}
       </div>
       <Activity
         phase={activity.phase}
@@ -2476,6 +2528,39 @@ function escapeRe(s: string): string {
 
 type ToolItem = Extract<ChatItem, { kind: 'tool' }>;
 
+/** What the empty state offers as one-tap starts. They fill the composer; nothing is sent. */
+const SUGGESTIONS = ['Hide the sidebar', 'Make the font bigger', 'Add a button that copies the title', 'Dark mode for this page'];
+
+/**
+ * The copy button under a message, as in T3 Code: quiet until the row is hovered or focused (always
+ * on touch), swapping to a check for a moment once the text is on the clipboard.
+ */
+function CopyAction({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const t = setTimeout(() => setCopied(false), 1400);
+    return () => clearTimeout(t);
+  }, [copied]);
+  return (
+    <div className="msg-actions">
+      <button
+        type="button"
+        className="msg-action"
+        data-testid="msg-copy"
+        aria-label={copied ? 'Copied' : 'Copy message'}
+        title={copied ? 'Copied' : 'Copy message'}
+        onClick={() => {
+          // A refused write leaves the icon as it was: nothing was copied, so nothing is claimed.
+          void navigator.clipboard.writeText(text).then(() => setCopied(true), () => {});
+        }}
+      >
+        {copied ? <CheckIcon /> : <CopyIcon />}
+      </button>
+    </div>
+  );
+}
+
 /**
  * One tool call: a rail, a status dot and the tool's name in mono, opening to its code and result.
  *
@@ -2487,7 +2572,9 @@ function ToolRow({ item }: { item: ToolItem }) {
   return (
     <details className={`tool${item.isError ? ' error' : ''}`}>
       <summary>
-        <span className={`dot${toolDotClass(toolDotState(item))}`} aria-hidden="true" />
+        <span className={`dot${toolDotClass(toolDotState(item))}`} aria-hidden="true">
+          <ToolGlyph name={item.name} state={toolDotState(item)} />
+        </span>
         <span>{toolRowTitle(item.name, item.input)}</span>
       </summary>
       {typeof item.input.code === 'string' && <pre>{item.input.code}</pre>}
@@ -2506,7 +2593,9 @@ function StepsRow({ tools }: { tools: ToolItem[] }) {
   return (
     <details className={`steps-fold${summary.state === 'error' ? ' error' : ''}`} data-testid="steps" data-steps={tools.length}>
       <summary>
-        <span className={`dot${toolDotClass(summary.state)}`} aria-hidden="true" />
+        <span className={`dot${toolDotClass(summary.state)}`} aria-hidden="true">
+          <ToolGlyph state={summary.state === 'ok' ? 'steps' : summary.state} />
+        </span>
         <span className="steps-fold-label">{summary.label}</span>
         <ChevronDownIcon />
       </summary>

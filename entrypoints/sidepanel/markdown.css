@@ -100,7 +100,7 @@
   margin: var(--sp-2) 0;
   background: var(--surface-well);
   border: 1px solid var(--border-hair);
-  border-radius: var(--r-field);
+  border-radius: 12px;
   overflow: hidden;
 }
 
@@ -109,10 +109,9 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-2);
-  padding: 3px 4px 3px var(--sp-2);
-  border-bottom: 1px solid var(--border-hair);
-  /* A hair lighter than the code beneath it, so the bar reads as the block's chrome. */
-  background: var(--surface-2);
+  padding: 4px 6px 4px var(--sp-3);
+  /* No rule and no fill, as in T3 Code: the language and Copy sit on the block's own surface. */
+  background: none;
 }
 
 /* The language, lowercase in mono: a label, not a title. */

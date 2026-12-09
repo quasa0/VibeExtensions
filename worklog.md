@@ -1,5 +1,19 @@
 # Worklog
 
+## 2026-12-09 More T3 Code chat UI: work-log rows, copy actions, empty state (main)
+
+Changed
+- Tool rows are 24px muted rows with a per-tool line icon (spinner while running, clock for a waiting `wait_for`, alert on error). The `.dot` classes stay on the glyph wrapper so the smoke selectors still work. Folded "N steps" rows use a list icon.
+- Copy button under each user and assistant message, shown on hover or focus (always on touch). Messages sit in `.msg-row` wrappers; the `.msg` elements are unchanged. Items carry no timestamps, so there is no time label yet.
+- Empty state: a title, a hint and four suggestion pills that fill the composer (nothing is sent).
+- The transcript follows a reply only while the reader is at the bottom. Scrolling up shows a jump-to-latest button. Sending always returns to the bottom.
+- The live "Working" label shimmers. The newest message eases in. Both respect reduced motion.
+- Code blocks: 12px radius, no header fill.
+
+Verification
+- tsc clean, 1,317 unit tests pass, all smoke flows pass, screenshots regenerated and checked (dark and light), build 1.36 MB.
+- Not checked: Safari popup layouts, the empty-state pills in a screenshot.
+
 ## 2026-12-07 Steering instead of queueing, T3 Code style chat UI (main)
 
 Changed

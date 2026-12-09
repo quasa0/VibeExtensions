@@ -203,12 +203,87 @@
   gap: var(--sp-3);
 }
 
+.msg-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.msg-row.user {
+  align-self: flex-end;
+  align-items: flex-end;
+  max-width: 80%;
+}
+
+.msg-row.assistant {
+  align-items: flex-start;
+}
+
 .msg.user {
-  max-width: 85%;
+  align-self: auto;
+  max-width: 100%;
   padding: 9px 14px;
   background: var(--surface-2);
   border: 0;
-  border-radius: 18px;
+  border-radius: 16px;
+}
+
+/* The row of actions under a message: quiet until the row is hovered or focused, always on touch. */
+.msg-actions {
+  display: flex;
+  align-items: center;
+  height: 22px;
+  opacity: 0;
+  transition: opacity 120ms var(--ease-out);
+}
+
+.msg-row:hover .msg-actions,
+.msg-row:focus-within .msg-actions,
+.msg-actions:has(.msg-action[aria-label='Copied']) {
+  opacity: 1;
+}
+
+@media (pointer: coarse) {
+  .msg-actions {
+    opacity: 1;
+  }
+}
+
+.msg-action {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  color: var(--text-3);
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: color 120ms var(--ease-out), background-color 120ms var(--ease-out);
+}
+
+.msg-action:hover {
+  color: var(--text-1);
+  background: var(--surface-2);
+}
+
+.msg-action:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+/* The newest row eases in. Streaming deltas change a row in place, so they do not replay it. */
+@keyframes msg-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.messages > .msg-row:last-of-type {
+  animation: msg-in 180ms var(--ease-out);
 }
 
 .msg.assistant {
@@ -216,7 +291,7 @@
   line-height: 1.65;
 }
 
-/* Tool calls are a quiet work log: one line each, no rail, tight together. */
+/* Tool calls are a quiet work log, as in T3 Code: 24px rows, a line icon, muted text. */
 .messages .tool {
   border: 0;
   padding: 0;
@@ -224,15 +299,29 @@
 }
 
 .messages .tool + .tool {
-  margin-top: -6px;
+  margin-top: -8px;
 }
 
 .messages .tool summary {
-  grid-template-columns: 7px minmax(0, 1fr);
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
   align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  padding: 0 4px;
+  border-radius: 6px;
   white-space: nowrap;
   overflow: hidden;
-  line-height: 20px;
+  font-family: var(--font-ui);
+  font-size: var(--fs-label);
+  line-height: 24px;
+  font-variant-numeric: tabular-nums;
+  transition: background-color 120ms var(--ease-out), color 120ms var(--ease-out);
+}
+
+.messages .tool summary:hover {
+  background: var(--surface-2);
+  color: var(--text-2);
 }
 
 .messages .tool summary > :not(.dot) {
@@ -240,16 +329,52 @@
   text-overflow: ellipsis;
 }
 
-.messages .tool summary .dot {
-  width: 5px;
-  height: 5px;
+/* The state glyph: the tool's own icon, a spinner while it runs, an alert when it failed. */
+.messages .tool summary .dot,
+.messages .steps-fold summary .dot {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
   margin: 0;
   align-self: center;
+  border-radius: 0;
+  background: none;
+  color: var(--text-3);
+}
+
+.messages .tool summary .dot .ico,
+.messages .steps-fold summary .dot .ico {
+  width: 16px;
+  height: 16px;
+}
+
+.messages .dot.running {
+  color: var(--text-2);
+}
+
+.messages .dot.running .ico {
+  animation: spin 900ms linear infinite;
+}
+
+.messages .dot.error {
+  color: var(--error);
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .messages .tool[open] summary {
   white-space: normal;
   color: var(--text-2);
+}
+
+.messages .tool pre {
+  margin: 4px 0 4px 24px;
+  border-radius: 10px;
 }
 
 .messages .card.hero {
@@ -275,16 +400,103 @@
 
 .messages .empty {
   margin: auto;
-  max-width: 280px;
+  max-width: 320px;
   text-align: center;
+  color: var(--text-1);
+}
+
+.messages .empty-title {
   font-size: var(--fs-title);
+  font-weight: var(--fw-heading);
+  line-height: 1.35;
+}
+
+.messages .empty-hint {
+  margin-top: 6px;
+  color: var(--text-3);
+  font-size: var(--fs-label);
   line-height: 1.5;
 }
 
-.messages .empty .muted {
-  display: block;
-  margin-top: var(--sp-2);
+.messages .empty.muted {
+  color: var(--text-3);
   font-size: var(--fs-label);
+}
+
+.suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: var(--sp-4);
+}
+
+.suggestion {
+  font: inherit;
+  font-size: var(--fs-label);
+  color: var(--text-2);
+  background: none;
+  border: 1px solid var(--border-card);
+  border-radius: var(--r-pill);
+  padding: 5px 12px;
+  cursor: pointer;
+  transition: color 120ms var(--ease-out), background-color 120ms var(--ease-out), border-color 120ms var(--ease-out);
+}
+
+.suggestion:hover {
+  color: var(--text-1);
+  background: var(--surface-2);
+  border-color: var(--border-strong);
+}
+
+.suggestion:active {
+  transform: scale(0.97);
+}
+
+.suggestion:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* ---------- scroll to latest ---------- */
+
+.jump-wrap {
+  position: sticky;
+  bottom: 0;
+  height: 0;
+  margin-top: calc(var(--sp-3) * -1);
+  align-self: stretch;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.jump-btn {
+  pointer-events: auto;
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  margin-top: -44px;
+  color: var(--text-2);
+  background: var(--surface-1);
+  border: 1px solid var(--border-card);
+  border-radius: 999px;
+  box-shadow: var(--shadow-pop);
+  cursor: pointer;
+  animation: msg-in 160ms var(--ease-out);
+  transition: color 120ms var(--ease-out), background-color 120ms var(--ease-out);
+}
+
+.jump-btn:hover {
+  color: var(--text-1);
+  background: var(--surface-2);
+}
+
+.jump-btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 /* ---------- working indicator ---------- */
@@ -690,4 +902,34 @@ button.btn.danger {
 .chat > .activity {
   padding: 2px var(--sp-4) var(--sp-2);
   color: var(--text-3);
+}
+
+/* ---------- the live row: its words shimmer while the agent works ---------- */
+
+.activity:not(.warn):not(.error) .activity-label {
+  color: transparent;
+  background: linear-gradient(90deg, var(--text-3) 35%, var(--text-1) 50%, var(--text-3) 65%) 100% 0 / 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: shimmer 2.2s linear infinite;
+}
+
+@keyframes shimmer {
+  to {
+    background-position: 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .activity:not(.warn):not(.error) .activity-label {
+    color: var(--text-2);
+    background: none;
+    animation: none;
+  }
+
+  .messages > .msg-row:last-of-type,
+  .jump-btn,
+  .messages .dot.running .ico {
+    animation: none;
+  }
 }
