@@ -1,4 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
+import { applyFastMode, isFastModeRejection } from '../fastmode.ts';
 import { applyThinking, resolveThinkingLevel, thinkingCapability } from '../thinking.ts';
 import type { Msg, Part, Settings, ToolDef } from '../types';
 import { ProviderError, isAbortError, parseRetryAfter, streamIncomplete } from './errors.ts';
@@ -142,34 +143,49 @@ export function createAnthropicProvider(settings: Settings): Provider {
       const level = resolveThinkingLevel(settings.thinking);
       const cap = thinkingCapability({ kind: 'anthropic', model });
       const think = applyThinking(level, cap);
+      const fast = applyFastMode(!!settings.fastMode, { kind: 'anthropic', model });
       // The adapter's own default mode, which the level can override (to 'disabled', or to the
       // legacy 'enabled' + budget_tokens on an older model).
       const defaultThinking = ADAPTIVE_THINKING.test(model) ? { thinking: { type: 'adaptive' as const } } : {};
 
-      const stream = client.messages.stream(
-        {
-          model,
-          max_tokens: 16000,
-          system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
-          messages: toAnthropicMessages(messages),
-          tools: toAnthropicTools(tools),
-          ...defaultThinking,
-          // A union the mapping builds structurally ({type:'disabled'} or {type:'enabled',
-          // budget_tokens}); lib/thinking.ts owns which shape each model may receive.
-          ...(think.thinking ? { thinking: think.thinking as unknown as Anthropic.ThinkingConfigParam } : {}),
-          ...think.body,
-        } as Anthropic.MessageStreamParams,
-        { signal },
-      );
-      stream.on('text', (delta) => callbacks.onText(delta));
-      // Thinking text, when the model streams any, is shown live and goes no further: the thinking
-      // blocks themselves are still dropped from the content below.
-      if (callbacks.onThinking) stream.on('thinking', (delta) => callbacks.onThinking?.(delta));
+      const runStream = async (useFast: boolean): Promise<Anthropic.Message> => {
+        const stream = client.messages.stream(
+          {
+            model,
+            max_tokens: 16000,
+            system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
+            messages: toAnthropicMessages(messages),
+            tools: toAnthropicTools(tools),
+            ...defaultThinking,
+            // A union the mapping builds structurally ({type:'disabled'} or {type:'enabled',
+            // budget_tokens}); lib/thinking.ts owns which shape each model may receive.
+            ...(think.thinking ? { thinking: think.thinking as unknown as Anthropic.ThinkingConfigParam } : {}),
+            ...think.body,
+            ...(useFast ? fast.body : {}),
+          } as Anthropic.MessageStreamParams,
+          { signal, ...(useFast && fast.headers ? { headers: fast.headers } : {}) },
+        );
+        stream.on('text', (delta) => callbacks.onText(delta));
+        // Thinking text, when the model streams any, is shown live and goes no further: the thinking
+        // blocks themselves are still dropped from the content below.
+        if (callbacks.onThinking) stream.on('thinking', (delta) => callbacks.onThinking?.(delta));
+        return stream.finalMessage();
+      };
+
+      const wantFast = Object.keys(fast.body).length > 0;
       let message: Anthropic.Message;
       try {
-        message = await stream.finalMessage();
+        message = await runStream(wantFast);
       } catch (e) {
-        throw toProviderError(e, signal);
+        if (wantFast && e instanceof Anthropic.APIError && typeof e.status === 'number' && isFastModeRejection(e.status, e.message)) {
+          try {
+            message = await runStream(false);
+          } catch (e2) {
+            throw toProviderError(e2, signal);
+          }
+        } else {
+          throw toProviderError(e, signal);
+        }
       }
       // A stream that closes cleanly but early still resolves, with whatever had accumulated and no
       // stop_reason: message_delta, which carries it, never arrived. That is a dropped connection,

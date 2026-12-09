@@ -1241,14 +1241,14 @@ async function waitFlow() {
     // Wait until the run is genuinely inside the 20s wait before pressing Stop, so this measures
     // the cancellation and not the round trip to get there.
     await panel
-      .locator('.activity', { hasText: 'waiting for' })
+      .locator('.activity', { hasText: /waiting for/i })
       .waitFor({ timeout: 30_000 })
       .catch(async () => fail(`the activity line never showed the wait (it said ${JSON.stringify(await panel.locator('.activity').textContent().catch(() => null))})`));
 
     // The line names the condition rather than going silent for 20s, and does NOT accuse the
     // provider of being stuck while a wait is legitimately in progress.
     const waitingLine = (await panel.locator('.activity').textContent())?.trim() ?? '';
-    if (!/waiting for/.test(waitingLine)) fail(`the activity line did not name the wait: ${JSON.stringify(waitingLine)}`);
+    if (!/waiting for/i.test(waitingLine)) fail(`the activity line did not name the wait: ${JSON.stringify(waitingLine)}`);
     if (/stuck/.test(waitingLine)) fail(`the panel called a legitimate wait a stall: ${JSON.stringify(waitingLine)}`);
 
     const stoppedAt = Date.now();
@@ -2157,7 +2157,7 @@ async function activityFlow() {
     // stale label — "the line showed no elapsed timer (it said "waiting for model·0s")", which
     // accuses the timer of being absent and then quotes it.
     const waitingText = (await activityText(panel)) ?? '';
-    if (!/waiting for model/i.test(waitingText)) fail(`the line did not say it was waiting for the model (it said ${JSON.stringify(waitingText)})`);
+    if (!/working|thinking|waiting for model/i.test(waitingText)) fail(`the line did not say it was working/waiting (it said ${JSON.stringify(waitingText)})`);
 
     const firstTimer = parseTimer(waitingText);
     if (firstTimer === null) fail(`the line showed no elapsed timer (it said ${JSON.stringify(waitingText)})`);
@@ -2183,7 +2183,7 @@ async function activityFlow() {
 
     // --- 3. It follows the run into the tool call. A tool phase can be short, so rather than poll
     // and hope to sample inside it, the recorder installed above has every value the line took.
-    const sawTool = await waitForRecorded(panel, /get_page|find_elements/, 30_000);
+    const sawTool = await waitForRecorded(panel, /reading page|finding elements|get_page|find_elements/i, 30_000);
     if (!sawTool) {
       const seen = await recorded(panel);
       const tools = await panel.locator('.messages .tool summary').allTextContents();
@@ -5442,7 +5442,7 @@ async function resumeFlow() {
     if (!notice) fail(`a. the activity line never said the connection was lost. It showed: ${JSON.stringify(seenA)}`);
     if (!/connection lost·retrying (in \d+s|now)·attempt 1 of 3/.test(notice)) fail(`a. the retry notice read ${JSON.stringify(notice)}`);
     const afterNotice = seenA.slice(seenA.lastIndexOf(notice) + 1);
-    if (!afterNotice.some((t) => /waiting for model|writing|get_page/.test(t))) fail(`a. the line never returned to its normal label after the retry. After the notice it showed: ${JSON.stringify(afterNotice)}`);
+    if (!afterNotice.some((t) => /working|thinking|reading page|waiting for model|writing|get_page/i.test(t))) fail(`a. the line never returned to its normal label after the retry. After the notice it showed: ${JSON.stringify(afterNotice)}`);
     if (await panel.locator('.activity').count()) fail('a. the activity line was still up after the run finished');
 
     const textsA = await assistantTexts();

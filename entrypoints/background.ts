@@ -21,7 +21,7 @@ import { describeCallbackError, mapStack, mergeLateErrors, parseError, prepareRu
 import { watchDocument } from '@/lib/navwatch';
 import { shouldUpdate } from '@/lib/version';
 import { draftSourceFor, loadMods, matchPatternForUrl, modFromProposal, modFromSource, parseHeader, previewFromSource, upsertMod, deleteMod, saveMods } from '@/lib/mods';
-import { appendTurn, archiveChat, bulkChats, countTurns, createChat, deleteChat, getChat, hostFromUrl, isArchived, listChats, loadItems, loadMessages, markTitleRefreshed, renameChat, saveItems, saveMessages, setChatArtifact, setChatModel, setChatThinking, setModelTitle, touchChat } from '@/lib/chats';
+import { appendTurn, archiveChat, bulkChats, countTurns, createChat, deleteChat, getChat, hostFromUrl, isArchived, listChats, loadItems, loadMessages, markTitleRefreshed, renameChat, saveItems, saveMessages, setChatArtifact, setChatFastMode, setChatModel, setChatThinking, setModelTitle, touchChat } from '@/lib/chats';
 import { loadRuns, markInterrupted, pruneRuns, resumableRuns, saveRuns, type RunMap, type RunRecord } from '@/lib/runstate';
 import { AUTO_RESUMED_TEXT, autoResumable, countAutoResume, holdExpired, KEEPALIVE_MAX_HOLD_MS, KEEPALIVE_PORT, TAB_CLOSED_TEXT } from '@/lib/keepalive';
 import { isTombstoned, withKey } from '@/lib/storagequeue';
@@ -43,7 +43,9 @@ import { SessionMap } from '@/lib/sessions';
 import { loadSettings } from '@/lib/settings';
 import {
   effectiveSettings,
+  fastModeForChat,
   loadConnections,
+  loadFastModeChoice,
   loadModelChoice,
   loadSignedIn,
   loadThinkingChoice,
@@ -828,7 +830,10 @@ async function runChat(chatId: string, tabId: number, turn: UserTurn | null): Pr
         session.queue.length > 0 &&
         (await resolveChatModel(chatId).then(
           (now) =>
-            now.selection.connectionId !== resolved.selection.connectionId || now.selection.model !== resolved.selection.model || now.thinking !== resolved.thinking,
+            now.selection.connectionId !== resolved.selection.connectionId ||
+            now.selection.model !== resolved.selection.model ||
+            now.thinking !== resolved.thinking ||
+            now.fastMode !== resolved.fastMode,
           () => true,
         )),
       // test_mod needs the draft (its kept header, its link to an installed mod), which only this
@@ -955,7 +960,7 @@ async function runChat(chatId: string, tabId: number, turn: UserTurn | null): Pr
     // going on screen and stopped existing on disk. It still does not fail the turn; it now says so.
     if ((await saveMessages(chatId, messages)) === 'quota') post({ type: 'note', text: QUOTA_PANEL_NOTE });
     await touchChat(chatId, { url, turns: countTurns(messages) });
-    void warnIfStorageLow(post);
+    await warnIfStorageLow(post).catch(() => {});
     if (outcome.failure) failed = outcome.failure.message;
     succeeded = !signal.aborted && !outcome.failure;
   } catch (e) {
@@ -1550,12 +1555,15 @@ async function handleRpc(req: RpcRequest): Promise<unknown> {
       return items;
     }
     case 'chats.create':
-      return createChat(req.host, req.model, req.thinking);
+      return createChat(req.host, req.model, req.thinking, req.fastMode);
     case 'chats.setModel':
       await setChatModel(req.id, req.model);
       return { ok: true };
     case 'chats.setThinking':
       await setChatThinking(req.id, req.thinking);
+      return { ok: true };
+    case 'chats.setFastMode':
+      await setChatFastMode(req.id, req.fastMode);
       return { ok: true };
     case 'agent.attach':
       return attachState();
@@ -2423,12 +2431,13 @@ async function resumePendingLogins(): Promise<void> {
  * out, lost its key, or is not in this build) throws the sentence the composer shows for the same
  * state. Loading the connections comes first because that is what migrates a legacy profile.
  */
-async function resolveChatModel(chatId: string): Promise<{ settings: Settings; selection: ModelSelection; thinking: ThinkingLevel }> {
+async function resolveChatModel(chatId: string): Promise<{ settings: Settings; selection: ModelSelection; thinking: ThinkingLevel; fastMode: boolean }> {
   const connections = await loadConnections();
-  const [prefs, last, lastThinking, signedIn, chat] = await Promise.all([
+  const [prefs, last, lastThinking, lastFastMode, signedIn, chat] = await Promise.all([
     loadSettings(),
     loadModelChoice(),
     loadThinkingChoice(),
+    loadFastModeChoice(),
     loadSignedIn(),
     getChat(chatId),
   ]);
@@ -2439,7 +2448,9 @@ async function resolveChatModel(chatId: string): Promise<{ settings: Settings; s
   // applies from the next turn, and a Resume continues on what the chat is set to now.
   const thinking = thinkingForChat(chat, lastThinking);
   if (thinking !== 'default' && chat && chat.thinking === undefined) await setChatThinking(chatId, thinking);
-  return { settings: effectiveSettings(prefs, resolved.connection, resolved.model, thinking), selection: resolved.selection, thinking };
+  const fastMode = fastModeForChat(chat, lastFastMode);
+  if (fastMode && chat && chat.fastMode === undefined) await setChatFastMode(chatId, true);
+  return { settings: effectiveSettings(prefs, resolved.connection, resolved.model, thinking, fastMode), selection: resolved.selection, thinking, fastMode };
 }
 
 /**

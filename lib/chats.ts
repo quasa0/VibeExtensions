@@ -89,6 +89,8 @@ export interface Chat {
    * every new one, behaves exactly as it always has until the user changes it.
    */
   thinking?: ThinkingLevel;
+  /** Fast mode (priority / fast inference speed where supported, lib/fastmode.ts). Absent means off. */
+  fastMode?: boolean;
   /**
    * The installed mod this chat's draft is linked to, mirrored onto the index from the artifact.
    *
@@ -286,13 +288,14 @@ export async function getChat(id: string): Promise<Chat | null> {
   return (await readIndex()).find((c) => c.id === id) ?? null;
 }
 
-export async function createChat(host: string, model?: ModelSelection | null, thinking?: ThinkingLevel): Promise<Chat> {
+export async function createChat(host: string, model?: ModelSelection | null, thinking?: ThinkingLevel, fastMode?: boolean): Promise<Chat> {
   const now = Date.now();
   const chat: Chat = { id: crypto.randomUUID(), host, title: 'New chat', titleSource: 'auto-first', createdAt: now, updatedAt: now };
   // The model picked in the composer before the first message, so the first run uses it.
   if (model?.connectionId && model.model) chat.model = { connectionId: model.connectionId, model: model.model, ...(model.label ? { label: model.label } : {}) };
   // Likewise the Thinking level. 'default' is the absence of the field, so it is not written.
   if (thinking && thinking !== 'default') chat.thinking = thinking;
+  if (fastMode === true) chat.fastMode = true;
   await withKey(INDEX_KEY, async () => writeIndexCapped([chat, ...(await readIndex())]));
   return chat;
 }
@@ -343,6 +346,17 @@ export function setChatThinking(id: string, thinking: ThinkingLevel): Promise<vo
     // from one that was never touched, which is what keeps the stored shape from growing over time.
     if (thinking === 'default') delete chat.thinking;
     else chat.thinking = thinking;
+    return true;
+  });
+}
+
+/** Record whether Fast mode is enabled for this chat. */
+export function setChatFastMode(id: string, fastMode: boolean): Promise<void> {
+  return patchChat(id, (chat) => {
+    const current = chat.fastMode === true;
+    if (current === fastMode) return false;
+    if (!fastMode) delete chat.fastMode;
+    else chat.fastMode = true;
     return true;
   });
 }

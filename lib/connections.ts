@@ -23,6 +23,7 @@
 // the bottom is the only part that touches chrome. `.ts` extensions and type-only imports of
 // ./types, because the node test runner resolves neither extensionless specifiers nor WXT aliases.
 import { isSubscriptionProvider, providerAvailable, SUBSCRIPTIONS_OFF } from './buildflags.ts';
+import { resolveFastMode } from './fastmode.ts';
 import { parseCustomFields, resolveThinkingLevel, type ReasoningField, type ThinkingLevel } from './thinking.ts';
 import type { ImagesSetting, ProviderKind, Settings } from './types';
 
@@ -454,7 +455,13 @@ export function sameSelection(a: ModelSelection | null | undefined, b: ModelSele
  * The `Settings` every model-facing function takes, for one resolved selection: the global
  * preferences, with the provider fields filled from the connection and the model from the chat.
  */
-export function effectiveSettings(prefs: Settings, connection: Connection, model: string, thinking: ThinkingLevel = 'default'): Settings {
+export function effectiveSettings(
+  prefs: Settings,
+  connection: Connection,
+  model: string,
+  thinking: ThinkingLevel = 'default',
+  fastMode = false,
+): Settings {
   // Invalid custom JSON is dropped rather than sent: the settings field already shows the user why
   // it is not being used, and putting unparseable text on the wire would fail every request instead.
   const custom = parseCustomFields(connection.customFields ?? '');
@@ -466,6 +473,7 @@ export function effectiveSettings(prefs: Settings, connection: Connection, model
     model,
     images: connection.images,
     thinking,
+    ...(fastMode ? { fastMode: true } : {}),
     reasoningField: connection.reasoningField,
     // Unset stays unset, so the adapter can tell "the default" from a number the user typed.
     ...(connection.maxOutputTokens ? { maxOutputTokens: connection.maxOutputTokens } : {}),
@@ -644,6 +652,23 @@ export async function saveThinkingChoice(level: ThinkingLevel): Promise<void> {
  */
 export function thinkingForChat(chat: { thinking?: ThinkingLevel } | null | undefined, last: ThinkingLevel = 'default'): ThinkingLevel {
   return chat?.thinking ?? last;
+}
+
+/** The last Fast mode preference the user picked; a new chat starts there. */
+export const FAST_MODE_CHOICE_KEY = 'fastModeChoice';
+
+export async function loadFastModeChoice(): Promise<boolean> {
+  const r = await chrome.storage.local.get(FAST_MODE_CHOICE_KEY);
+  return resolveFastMode(r[FAST_MODE_CHOICE_KEY]);
+}
+
+export async function saveFastModeChoice(fastMode: boolean): Promise<void> {
+  await chrome.storage.local.set({ [FAST_MODE_CHOICE_KEY]: fastMode });
+}
+
+/** A chat's Fast mode flag: its own if set, else the last preference. */
+export function fastModeForChat(chat: { fastMode?: boolean } | null | undefined, last = false): boolean {
+  return chat?.fastMode ?? last;
 }
 
 /** Where lib/oauth keeps a vendor's tokens. Restated, because importing lib/oauth here would pull

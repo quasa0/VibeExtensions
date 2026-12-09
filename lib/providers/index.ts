@@ -8,6 +8,7 @@ import {
 import type { Settings } from '../types';
 // .ts extensions: lib/agent/loop.ts imports this file, and the loop is unit tested under node
 // --experimental-strip-types, whose resolver does not guess them (see lib/transcript.ts).
+import { applyFastMode } from '../fastmode.ts';
 import { applyThinking, resolveThinkingLevel, thinkingCapability, xaiSupportsReasoning } from '../thinking.ts';
 import { createAnthropicProvider } from './anthropic.ts';
 import { createOpenAIProvider, type OpenAIProviderDeps } from './openai.ts';
@@ -56,6 +57,7 @@ function createSubscriptionProvider(settings: Settings, kind: 'chatgpt' | 'xai')
   const effort = chosen.reasoning?.effort;
 
   if (kind === 'chatgpt') {
+    const fast = applyFastMode(!!settings.fastMode, { kind: 'chatgpt', model: settings.model });
     return createResponsesProvider({
       tag: 'chatgpt',
       baseUrl: settings.baseUrl || CHATGPT_CODEX_BASE,
@@ -66,6 +68,7 @@ function createSubscriptionProvider(settings: Settings, kind: 'chatgpt' | 'xai')
         return o.chatgptHeaders(await o.getValidTokens('chatgpt'));
       },
       body: { reasoning: { effort: effort ?? 'medium', summary: 'auto' } },
+      fastBody: fast.body,
     });
   }
 

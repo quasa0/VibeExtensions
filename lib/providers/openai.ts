@@ -1,5 +1,6 @@
 // OpenAI-compatible chat completions adapter. Covers OpenAI, OpenRouter, Ollama, LM Studio,
 // vLLM, mlx_lm.server and anything else that speaks /v1/chat/completions with tools.
+import { applyFastMode, isFastModeRejection } from '../fastmode.ts';
 import {
   applyThinking,
   isReasoningRejection,
@@ -210,8 +211,13 @@ export function createOpenAIProvider(settings: Settings, deps: OpenAIProviderDep
       // The connection's own "Custom request fields" box, for servers whose knob nothing can guess.
       // Merged last so an explicitly typed field wins over the mapped one.
       const custom = settings.customFields ?? {};
+      const fastFields = applyFastMode(!!settings.fastMode, {
+        kind: 'openai-compatible',
+        model: settings.model,
+        baseUrl: settings.baseUrl,
+      }).body;
 
-      const send = (withImages: boolean, withReasoning: boolean, limit: number | null) =>
+      const send = (withImages: boolean, withReasoning: boolean, limit: number | null, withFast: boolean) =>
         fetchOrNetworkError(`${base}/chat/completions`, {
           method: 'POST',
           signal,
@@ -225,6 +231,7 @@ export function createOpenAIProvider(settings: Settings, deps: OpenAIProviderDep
             messages: toOpenAIMessages(system, messages, withImages),
             ...toolsField,
             ...(limit !== null ? { [limitField]: limit } : {}),
+            ...(withFast ? fastFields : {}),
             ...(withReasoning ? reasoningFields : {}),
             ...(withReasoning ? custom : {}),
           }),
@@ -244,8 +251,9 @@ export function createOpenAIProvider(settings: Settings, deps: OpenAIProviderDep
       // The output limit goes on every request that has one, unless this endpoint+model has refused
       // the field.
       const withLimit = limitValue !== null && !(await limitMemory.isUnsupported(thinkKey)) ? limitValue : null;
+      const withFast = Object.keys(fastFields).length > 0;
 
-      let res = await send(withImages, withReasoning, withLimit);
+      let res = await send(withImages, withReasoning, withLimit, withFast);
 
       // The Auto fallback. It lives HERE, in the adapter, rather than in the agent loop, for two
       // reasons. Only the adapter knows whether this request actually put an `image_url` part on
@@ -275,7 +283,8 @@ export function createOpenAIProvider(settings: Settings, deps: OpenAIProviderDep
       let sentImages = withImages;
       let sentReasoning = withReasoning;
       let sentLimit = withLimit;
-      for (let attempt = 0; attempt < 5 && !res.ok; attempt++) {
+      let sentFast = withFast;
+      for (let attempt = 0; attempt < 6 && !res.ok; attempt++) {
         // The body is read here rather than by httpError, because the classifiers need it and a
         // Response body can only be read once.
         const body = await res.text().catch(() => '');
@@ -283,7 +292,12 @@ export function createOpenAIProvider(settings: Settings, deps: OpenAIProviderDep
           await memory.markUnsupported(key);
           deps.onVisionUnsupported?.(key);
           sentImages = false;
-          res = await send(sentImages, sentReasoning, sentLimit);
+          res = await send(sentImages, sentReasoning, sentLimit, sentFast);
+          continue;
+        }
+        if (sentFast && isFastModeRejection(res.status, body)) {
+          sentFast = false;
+          res = await send(sentImages, sentReasoning, sentLimit, sentFast);
           continue;
         }
         const limitRefusal = sentLimit !== null ? outputLimitRejection(res.status, body) : null;
@@ -291,20 +305,20 @@ export function createOpenAIProvider(settings: Settings, deps: OpenAIProviderDep
           if (limitRefusal === 'unsupported') await limitMemory.markUnsupported(thinkKey);
           const ceiling = limitRefusal === 'too-large' ? outputLimitCeiling(body) : null;
           sentLimit = ceiling !== null && ceiling < sentLimit ? ceiling : null;
-          res = await send(sentImages, sentReasoning, sentLimit);
+          res = await send(sentImages, sentReasoning, sentLimit, sentFast);
           continue;
         }
         if (sentReasoning && effortIsExtra() && /\breasoning_effort\b/i.test(body) && isReasoningRejection(res.status, body)) {
           await thinkMemory.markUnsupported(effortKey);
           dropEffort();
-          res = await send(sentImages, sentReasoning, sentLimit);
+          res = await send(sentImages, sentReasoning, sentLimit, sentFast);
           continue;
         }
         if (sentReasoning && isReasoningRejection(res.status, body)) {
           await thinkMemory.markUnsupported(thinkKey);
           deps.onThinkingUnsupported?.(thinkKey);
           sentReasoning = false;
-          res = await send(sentImages, sentReasoning, sentLimit);
+          res = await send(sentImages, sentReasoning, sentLimit, sentFast);
           continue;
         }
         throw new ProviderError(`${res.status} ${res.statusText}: ${body.slice(0, 500)}`.trim(), {

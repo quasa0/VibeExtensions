@@ -32,6 +32,7 @@ import {
   type SignedIn,
 } from '@/lib/connections';
 import { SUBSCRIPTIONS_OFF } from '@/lib/buildflags';
+import { supportsFastMode } from '@/lib/fastmode';
 import { rpc } from '@/lib/rpc';
 import {
   resolveReasoningField,
@@ -40,7 +41,7 @@ import {
   thinkingLabel,
   type ThinkingLevel,
 } from '@/lib/thinking';
-import { CheckIcon, ChevronDownIcon } from './components/icons';
+import { CheckIcon, ChevronDownIcon, ZapIcon } from './components/icons';
 import './modelpicker.css';
 
 /** What the closed chip says when the chat has no usable model. Exported for the smoke flow's docs. */
@@ -73,6 +74,8 @@ export function ModelPicker({
   onManage,
   thinking = 'default',
   onThinking,
+  fastMode = false,
+  onFastMode,
   inline = false,
   onDone,
 }: {
@@ -94,6 +97,9 @@ export function ModelPicker({
   thinking?: ThinkingLevel;
   /** Omitted where there is nothing to change it on (a chat that does not exist yet). */
   onThinking?: (level: ThinkingLevel) => void;
+  /** Fast mode (priority / fast inference speed where supported, lib/fastmode.ts). */
+  fastMode?: boolean;
+  onFastMode?: (enabled: boolean) => void;
   /**
    * Draw the list in place, always open, with no chip: the compact shell (iPhone, iPad) raises
    * the picker as a bottom sheet of its own, and the sheet is what opens and closes. Same groups,
@@ -159,6 +165,10 @@ export function ModelPicker({
     [resolved],
   );
   const showThinking = !!capability && supportsThinking(capability) && !!onThinking;
+  const showFast =
+    resolved.ok &&
+    !!onFastMode &&
+    supportsFastMode({ kind: resolved.connection.kind, model: resolved.model, baseUrl: resolved.connection.baseUrl });
   /** The level rides on the chip only when it is doing something: Default is the silent case. */
   const chipThinking = showThinking && thinking !== 'default' ? thinkingLabel(thinking).toLowerCase() : '';
 
@@ -417,6 +427,21 @@ export function ModelPicker({
           )}
         </div>
       )}
+      {!inline && showFast && (
+        <button
+          type="button"
+          className={`fast-pill${fastMode ? ' on' : ''}`}
+          data-testid="fast-button"
+          aria-pressed={fastMode}
+          aria-label={fastMode ? 'Fast mode: on' : 'Fast mode: off'}
+          title={fastMode ? 'Fast mode is on (higher output speed, higher token rate)' : 'Enable fast mode for faster output where supported'}
+          disabled={disabled}
+          onClick={() => onFastMode?.(!fastMode)}
+        >
+          <ZapIcon size={13} />
+          <span className="fast-pill-label">Fast</span>
+        </button>
+      )}
       {inline && (problem || note) && (
         <span className={`model-note${problem ? ' problem' : ''}`} data-testid="model-note" role={problem ? 'alert' : 'status'}>
           {problem || note}
@@ -522,6 +547,24 @@ export function ModelPicker({
                   </button>
                 ))}
               </span>
+            </div>
+          )}
+          {showFast && (
+            <div className="fast-row" data-testid="fast-row">
+              <span className="thinking-label">Fast mode</span>
+              <span className="grow" />
+              <button
+                type="button"
+                role="switch"
+                aria-checked={fastMode}
+                className={`thinking-level${fastMode ? ' selected' : ''}`}
+                data-testid="fast-toggle"
+                disabled={disabled}
+                onClick={() => onFastMode?.(!fastMode)}
+              >
+                <ZapIcon size={12} />
+                <span>{fastMode ? 'On' : 'Off'}</span>
+              </button>
             </div>
           )}
           <div className="model-foot">

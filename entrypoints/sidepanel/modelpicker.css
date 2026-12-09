@@ -180,6 +180,72 @@
   text-transform: capitalize;
 }
 
+/* Fast mode toggle pill right beside Thinking, after T3 Code's Fast pill. */
+.fast-pill {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: none;
+  color: var(--text-3);
+  font: 400 var(--fs-meta) / 1 var(--font-ui);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 120ms ease, background-color 120ms ease;
+}
+
+.fast-pill:hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--text-1);
+}
+
+.fast-pill.on {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  font-weight: var(--fw-label);
+}
+
+.fast-pill:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.fast-row {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 6px var(--sp-3);
+  border-top: var(--border-width) solid var(--border-hair);
+  background: var(--surface-1);
+}
+
+.fast-row .grow {
+  flex: 1;
+}
+
+.fast-row .thinking-level {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.fast-row .thinking-level.selected {
+  background: var(--warn-bg);
+  border-color: var(--warn);
+  color: var(--warn-text);
+}
+
+@container composer (max-width: 340px) {
+  .fast-pill-label {
+    display: none;
+  }
+}
+
 .thinking-pill:disabled {
   opacity: 0.45;
   cursor: default;

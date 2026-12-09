@@ -1,8 +1,9 @@
 // OpenAI Responses API adapter (streaming, function tools). Used for the subscription-backed
 // backends, which speak Responses rather than chat completions. Generic: the caller supplies the
 // base URL, headers and any body extras.
+import { isFastModeRejection } from '../fastmode.ts';
 import type { Msg, Part, ToolDef } from '../types';
-import { ProviderError, fetchOrNetworkError, httpError, readStream, streamIncomplete } from './errors.ts';
+import { ProviderError, fetchOrNetworkError, httpError, parseRetryAfter, readStream, streamIncomplete } from './errors.ts';
 import type { Provider, ProviderResponse } from './types';
 
 export interface ResponsesConfig {
@@ -12,6 +13,8 @@ export interface ResponsesConfig {
   explainNetworkFailure?: (url: string) => Promise<string>;
   /** Extra top-level request fields (e.g. reasoning settings). */
   body?: Record<string, unknown>;
+  /** Optional fast-mode body fields (e.g. service_tier); shed once if the endpoint rejects them. */
+  fastBody?: Record<string, unknown>;
   /** Tag stored on opaque parts so only this adapter replays them. */
   tag: string;
 }
@@ -78,23 +81,43 @@ export function createResponsesProvider(cfg: ResponsesConfig): Provider {
   return {
     async chat({ system, messages, tools, signal, callbacks }): Promise<ProviderResponse> {
       const headers = await cfg.headers();
-      const res = await fetchOrNetworkError(`${base}/responses`, {
-        method: 'POST',
-        signal,
-        headers: { 'content-type': 'application/json', accept: 'text/event-stream', ...headers },
-        body: JSON.stringify({
-          model: cfg.model,
-          instructions: system,
-          input: toInput(messages, cfg.tag, cfg.model),
-          tools: tools.map((t: ToolDef) => ({ type: 'function', name: t.name, description: t.description, parameters: t.inputSchema, strict: false })),
-          tool_choice: 'auto',
-          parallel_tool_calls: false,
-          store: false,
-          stream: true,
-          include: ['reasoning.encrypted_content'],
-          ...cfg.body,
-        }),
-      }, cfg.explainNetworkFailure);
+      const hasFast = !!cfg.fastBody && Object.keys(cfg.fastBody).length > 0;
+      const send = (withFast: boolean) =>
+        fetchOrNetworkError(
+          `${base}/responses`,
+          {
+            method: 'POST',
+            signal,
+            headers: { 'content-type': 'application/json', accept: 'text/event-stream', ...headers },
+            body: JSON.stringify({
+              model: cfg.model,
+              instructions: system,
+              input: toInput(messages, cfg.tag, cfg.model),
+              tools: tools.map((t: ToolDef) => ({ type: 'function', name: t.name, description: t.description, parameters: t.inputSchema, strict: false })),
+              tool_choice: 'auto',
+              parallel_tool_calls: false,
+              store: false,
+              stream: true,
+              include: ['reasoning.encrypted_content'],
+              ...cfg.body,
+              ...(withFast ? cfg.fastBody : {}),
+            }),
+          },
+          cfg.explainNetworkFailure,
+        );
+      let res = await send(hasFast);
+      if (!res.ok && hasFast) {
+        const errBody = await res.text().catch(() => '');
+        if (isFastModeRejection(res.status, errBody)) {
+          res = await send(false);
+        } else {
+          throw new ProviderError(`${res.status} ${res.statusText}: ${errBody.slice(0, 500)}`.trim(), {
+            kind: 'http',
+            status: res.status,
+            retryAfterMs: parseRetryAfter(res.headers),
+          });
+        }
+      }
       if (!res.ok || !res.body) throw await httpError(res);
 
       const content: Part[] = [];

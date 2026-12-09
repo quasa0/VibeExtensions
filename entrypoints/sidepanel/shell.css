@@ -611,35 +611,12 @@
   outline-offset: 2px;
 }
 
-/* ---------- working indicator ---------- */
+/* ---------- inline working & thought animations (activity.css owns layout) ---------- */
 
-.activity {
-  background: var(--bg-app);
-  border: 0;
-  padding: 2px var(--sp-4) var(--sp-2);
-  color: var(--text-3);
-}
-
-.activity .dot {
-  width: 5px;
-  height: 5px;
-  animation: working 1.4s ease-in-out infinite;
-}
-
-.activity.warn .dot,
-.activity.error .dot {
-  animation: none;
-}
-
-@keyframes working {
-  50% {
-    opacity: 0.25;
+@keyframes shimmer {
+  to {
+    background-position: 0 0;
   }
-}
-
-.activity-thinking {
-  background: var(--bg-app);
-  border: 0;
 }
 
 /* ---------- composer ---------- */
@@ -925,6 +902,18 @@
   color: var(--bg-app);
 }
 
+.chat > .artifact .artifact-actions button.btn.primary:hover:not(:disabled) {
+  background: var(--text-1);
+  color: var(--bg-app);
+  opacity: 0.88;
+}
+
+.chat > .artifact .artifact-actions button.btn.primary:disabled {
+  background: var(--surface-2);
+  color: var(--text-3);
+  cursor: default;
+}
+
 .chat > .artifact .artifact-editing {
   padding: 0 var(--sp-3) 6px;
   border: 0;
@@ -1177,41 +1166,10 @@ button.btn.danger {
   flex: 1 1 auto;
 }
 
-/* activity.css loads with its component, after this file, so these need the extra class. */
-.chat > .activity,
-.chat > .activity-thinking {
-  background: var(--bg-app);
-  border: 0;
-}
-
-.chat > .activity {
-  padding: 2px var(--sp-4) var(--sp-2);
-  color: var(--text-3);
-}
-
-/* ---------- the live row: its words shimmer while the agent works ---------- */
-
-.activity:not(.warn):not(.error) .activity-label {
-  color: transparent;
-  background: linear-gradient(90deg, var(--text-3) 35%, var(--text-1) 50%, var(--text-3) 65%) 100% 0 / 300% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  animation: shimmer 2.2s linear infinite;
-}
-
-@keyframes shimmer {
-  to {
-    background-position: 0 0;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .activity:not(.warn):not(.error) .activity-label {
-    color: var(--text-2);
-    background: none;
-    animation: none;
+  .header-pop {
+    transform: none;
   }
-
   .messages > .msg-row:last-of-type,
   .jump-btn,
   .messages .dot.running .ico {

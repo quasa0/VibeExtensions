@@ -24,6 +24,7 @@ import './artifact.css';
 export function ArtifactPanel({
   artifact,
   busy,
+  saving = false,
   canTry,
   selected,
   onSelect,
@@ -38,8 +39,10 @@ export function ArtifactPanel({
   expanded = false,
 }: {
   artifact: Artifact;
-  /** A run is in flight in this chat: Save and Rollback would race the version it is writing. */
+  /** A run is in flight in this chat: Rollback would race the version it is writing. */
   busy: boolean;
+  /** A save RPC is currently in flight. */
+  saving?: boolean;
   /** There is a tab to run against. */
   canTry: boolean;
   /** The version the strip has selected, which is the current one unless the user picked another. */
@@ -142,7 +145,7 @@ export function ArtifactPanel({
           <button
             className="btn primary"
             onClick={() => void onSave()}
-            disabled={busy}
+            disabled={saving}
             title={
               editingModName
                 ? `Write this version over “${editingModName}”, the installed mod this chat is editing`
@@ -152,7 +155,7 @@ export function ArtifactPanel({
             }
             data-testid="artifact-save"
           >
-            {saveLabel}
+            {saving ? 'Saving…' : saveLabel}
           </button>
           {/* Export is the least-used of the three and the only one whose label can be a glyph
               without losing its meaning — a download arrow beside Try and Save reads as "get the

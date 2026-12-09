@@ -9,8 +9,10 @@
 import { useEffect, useState } from 'react';
 import {
   EMPTY_CONNECTIONS,
+  FAST_MODE_CHOICE_KEY,
   NOT_SIGNED_IN,
   loadConnections,
+  loadFastModeChoice,
   loadModelChoice,
   loadSignedIn,
   loadThinkingChoice,
@@ -30,10 +32,12 @@ export interface ConnectionsView {
   last: ModelSelection | null;
   /** The last Thinking level the user picked, for the same reason and on the same terms. */
   lastThinking: ThinkingLevel;
+  /** The last Fast mode preference the user picked. */
+  lastFastMode: boolean;
   signedIn: SignedIn;
 }
 
-const INITIAL: ConnectionsView = { ready: false, state: EMPTY_CONNECTIONS, last: null, lastThinking: 'default', signedIn: NOT_SIGNED_IN };
+const INITIAL: ConnectionsView = { ready: false, state: EMPTY_CONNECTIONS, last: null, lastThinking: 'default', lastFastMode: false, signedIn: NOT_SIGNED_IN };
 
 export function useConnections(): ConnectionsView {
   const [view, setView] = useState<ConnectionsView>(INITIAL);
@@ -47,9 +51,9 @@ export function useConnections(): ConnectionsView {
         // Connections first: that read is what migrates a legacy profile, and the migration is
         // what writes the last choice the second read is about to ask for.
         const state = await loadConnections();
-        const [last, lastThinking, signedIn] = await Promise.all([loadModelChoice(), loadThinkingChoice(), loadSignedIn()]);
+        const [last, lastThinking, lastFastMode, signedIn] = await Promise.all([loadModelChoice(), loadThinkingChoice(), loadFastModeChoice(), loadSignedIn()]);
         // A slower, older read must not overwrite a newer one.
-        if (live && mine === seq) setView({ ready: true, state, last, lastThinking, signedIn });
+        if (live && mine === seq) setView({ ready: true, state, last, lastThinking, lastFastMode, signedIn });
       } catch {
         if (live && mine === seq) setView((v) => ({ ...v, ready: true }));
       }
@@ -58,7 +62,7 @@ export function useConnections(): ConnectionsView {
     const onChanged = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
       // 'settings' too: a legacy profile appearing there (an older build, a restored backup) is
       // something loadConnections migrates, and the view should follow.
-      if (area === 'local' && (touchesConnections(changes) || THINKING_CHOICE_KEY in changes || 'settings' in changes)) void read();
+      if (area === 'local' && (touchesConnections(changes) || THINKING_CHOICE_KEY in changes || FAST_MODE_CHOICE_KEY in changes || 'settings' in changes)) void read();
     };
     chrome.storage.onChanged.addListener(onChanged);
     return () => {

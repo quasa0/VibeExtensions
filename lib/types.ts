@@ -154,6 +154,11 @@ export interface Settings {
    */
   thinking?: ThinkingLevel;
   /**
+   * Fast mode (priority / fast inference speed where supported, lib/fastmode.ts).
+   * Absent or false means standard speed.
+   */
+  fastMode?: boolean;
+  /**
    * Which reasoning field this OpenAI-compatible endpoint takes, from the connection. Only read by
    * lib/providers/openai.ts; 'auto' guesses from the model id. See lib/thinking.ts.
    */

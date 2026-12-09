@@ -72,11 +72,13 @@ export type RpcRequest =
   /** One chat's stored panel transcript, read-only — the dashboard's preview pane. */
   | { type: 'chats.transcript'; id: string }
   /** `model` is what the composer's picker showed when the first message was sent. */
-  | { type: 'chats.create'; host: string; model?: ModelSelection | null; thinking?: ThinkingLevel }
+  | { type: 'chats.create'; host: string; model?: ModelSelection | null; thinking?: ThinkingLevel; fastMode?: boolean }
   /** Point a chat at another model. Takes effect on the chat's next run; a run in flight keeps its own. */
   | { type: 'chats.setModel'; id: string; model: ModelSelection }
   /** Set how much this chat asks the model to think. Same timing rule as setModel: next run. */
   | { type: 'chats.setThinking'; id: string; thinking: ThinkingLevel }
+  /** Enable or disable Fast mode for this chat. Takes effect on the next run. */
+  | { type: 'chats.setFastMode'; id: string; fastMode: boolean }
   | { type: 'chats.delete'; id: string }
   /** Archive (or unarchive) a chat: it leaves the main switcher list but stays readable. */
   | { type: 'chats.archive'; id: string; archived: boolean }

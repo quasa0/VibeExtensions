@@ -20,7 +20,7 @@ import { Sheet, SheetRow } from './components/Sheet';
 import { useShell } from './shell';
 import { SEND_LABEL, draftPill, foldToolRows, nextSheet, sendMode, stepsSummary, type ChatSheet, type SheetEvent } from '@/lib/compactshell';
 import { targetChip } from '@/lib/mobile';
-import { mutateConnections, rememberModel, resolveSelection, sameSelection, saveModelChoice, saveThinkingChoice, selectionForChat, thinkingForChat, type ModelSelection } from '@/lib/connections';
+import { fastModeForChat, mutateConnections, rememberModel, resolveSelection, sameSelection, saveFastModeChoice, saveModelChoice, saveThinkingChoice, selectionForChat, thinkingForChat, type ModelSelection } from '@/lib/connections';
 import type { ThinkingLevel } from '@/lib/thinking';
 import { exportFilename, HANDOFF_KEY, resolveHandoff, type ChatHandoff } from '@/lib/dashboard';
 import { ACCEPT_ATTR, MAX_IMAGES_PER_MESSAGE, capNote, emptyTextFor, type AttachedImage, type ImageThumb } from '@/lib/images';
@@ -140,6 +140,8 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
   const [shownVersion, setShownVersion] = useState<number | null>(null);
   /** What Save/Update last did, shown under the bar for a moment. */
   const [artifactNote, setArtifactNote] = useState('');
+  /** True while an artifact.save RPC is in flight. */
+  const [savingArtifact, setSavingArtifact] = useState(false);
   /**
    * Every installed mod, for the empty state's shortcuts and the picker. Read once and refreshed on
    * any write to the mods key, so installing a mod in another tab makes it pickable here without a
@@ -217,6 +219,8 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
   const [pendingModel, setPendingModel] = useState<ModelSelection | null>(null);
   /** The Thinking level picked for a chat that does not exist yet; it travels with the first send. */
   const [pendingThinking, setPendingThinking] = useState<ThinkingLevel | null>(null);
+  /** The Fast mode flag picked for a chat that does not exist yet; it travels with the first send. */
+  const [pendingFastMode, setPendingFastMode] = useState<boolean | null>(null);
   /** Chats whose model was changed while a run was in flight, until that run's chain ends. */
   const [swappedMidRun, setSwappedMidRun] = useState<ReadonlySet<string>>(() => new Set());
   /**
@@ -251,6 +255,22 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
   // created in a round trip the user can change the level during.
   const thinkingRef = useRef(thinking);
   thinkingRef.current = thinking;
+
+  const fastMode = fastModeForChat(chatId ? chatRecord : { fastMode: pendingFastMode ?? undefined }, providers.lastFastMode);
+  const fastModeRef = useRef(fastMode);
+  fastModeRef.current = fastMode;
+
+  function chooseFastMode(next: boolean) {
+    void saveFastModeChoice(next);
+    const id = chatIdRef.current;
+    if (!id) {
+      setPendingFastMode(next);
+      return;
+    }
+    setChats((prev) => prev.map((c) => (c.id === id ? { ...c, fastMode: next || undefined } : c)));
+    if (runningRef.current.has(id)) setSwappedMidRun((prev) => new Set(prev).add(id));
+    void rpc({ type: 'chats.setFastMode', id, fastMode: next }).catch(() => {});
+  }
 
   function chooseThinking(next: ThinkingLevel) {
     void saveThinkingChoice(next);
@@ -413,7 +433,7 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
   useEffect(() => {
     if (items[items.length - 1]?.kind === 'user') stickRef.current = true;
     if (stickRef.current) bottomRef.current?.scrollIntoView({ block: 'end' });
-  }, [items]);
+  }, [items, activity.phase, activity.thinkingChars]);
 
   function onMessagesScroll(e: React.UIEvent<HTMLDivElement>) {
     const el = e.currentTarget;
@@ -554,11 +574,22 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
       // 'done' and is not part of the turn. Treating it as proof of life put the finished chat
       // straight back into runningChats, which left Stop and Queue on screen for a chat that had
       // stopped — with no activity line beside them, since the run really was over.
-      if (e.type === 'done') {
+      if (e.type === 'done' || (e.type === 'status' && e.phase === 'idle')) {
         setRunningChats((prev) => withoutChat(prev, e.chatId));
         setSwappedMidRun((prev) => withoutChat(prev, e.chatId));
+      } else if (
+        e.type === 'accepted' ||
+        e.type === 'status' ||
+        e.type === 'text' ||
+        e.type === 'thinking' ||
+        e.type === 'tool_call' ||
+        e.type === 'tool_result' ||
+        e.type === 'proposal' ||
+        e.type === 'artifact' ||
+        e.type === 'model'
+      ) {
+        setRunningChats((prev) => (prev.has(e.chatId) ? prev : new Set(prev).add(e.chatId)));
       }
-      else if (e.type !== 'chat_title') setRunningChats((prev) => (prev.has(e.chatId) ? prev : new Set(prev).add(e.chatId)));
 
       // Whether this chat can be resumed. A failure that kept its progress says so on the event; a
       // run that is demonstrably going again (a fresh status, a message entering the conversation)
@@ -861,13 +892,15 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
       // view would be wrong, so the text goes back in the composer for the user to resend.
       const gen = genRef.current;
       try {
-        const chat = await rpc({ type: 'chats.create', host, model: selectionRef.current, thinking: thinkingRef.current });
+        const chat = await rpc({ type: 'chats.create', host, model: selectionRef.current, thinking: thinkingRef.current, fastMode: fastModeRef.current });
         if (genRef.current !== gen) {
           setText((cur) => (cur.trim() ? cur : typed));
           return;
         }
         id = chat.id;
         setPendingModel(null);
+        setPendingThinking(null);
+        setPendingFastMode(null);
         setPendingThinking(null);
         setChats((prev) => [chat, ...prev]);
         // The draft moves with the chat it was composed in, attachments and all, before showChat
@@ -1243,7 +1276,8 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
    * first save's mod and the count stays at one.
    */
   async function saveArtifact(overwriteModId?: string) {
-    if (!chatId || !artifact) return;
+    if (!chatId || !artifact || savingArtifact) return;
+    setSavingArtifact(true);
     try {
       // NEW_MOD is "Keep both": it answers the duplicate question with "neither of the installed
       // ones", which the background reads as an instruction to go ahead and create. A plain
@@ -1268,13 +1302,10 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
       // The switcher's "Editing" label comes off the chat index, which the background has just
       // written, so the list is refetched to pick it up.
       void rpc({ type: 'chats.list', host }).then((list) => setChats(list)).catch(() => {});
-      // Nothing is stamped on the transcript. Which card reads as saved is derived from the
-      // artifact's savedVersion every render — see proposalCardState. Writing a boolean onto the
-      // rows instead is what made a LATER proposal inherit an earlier save: the flag said "this
-      // chat saved something", the card read it as "this script is installed", and after the model
-      // revised the draft those two stopped being the same statement.
     } catch (e) {
       updateItems((prev) => [...prev, { kind: 'error', text: `Could not save the draft: ${e instanceof Error ? e.message : String(e)}` }]);
+    } finally {
+      setSavingArtifact(false);
     }
   }
 
@@ -1531,6 +1562,8 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
       onManage={() => onOpenSettings?.()}
       thinking={thinking}
       onThinking={chooseThinking}
+      fastMode={fastMode}
+      onFastMode={chooseFastMode}
     />
   );
   const chatActions = (
@@ -1843,6 +1876,22 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
             {resumeBlock}
           </div>
         )}
+        <Activity
+          phase={activity.phase}
+          tool={activity.tool}
+          detail={activity.detail}
+          iteration={activity.iteration}
+          startedAt={activity.startedAt}
+          lastEventAt={activity.lastEventAt}
+          writing={activity.writing}
+          thinkingChars={activity.thinkingChars}
+          thinkingText={activity.thinkingText}
+          disconnected={activity.disconnected}
+          retry={activity.retry}
+          onStop={abort}
+          onRetry={() => void retry()}
+          stopAlways={compact}
+        />
         <div ref={bottomRef} />
         {showJump && (
           <div className="jump-wrap">
@@ -1852,22 +1901,6 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
           </div>
         )}
       </div>
-      <Activity
-        phase={activity.phase}
-        tool={activity.tool}
-        detail={activity.detail}
-        iteration={activity.iteration}
-        startedAt={activity.startedAt}
-        lastEventAt={activity.lastEventAt}
-        writing={activity.writing}
-        thinkingChars={activity.thinkingChars}
-        thinkingText={activity.thinkingText}
-        disconnected={activity.disconnected}
-        retry={activity.retry}
-        onStop={abort}
-        onRetry={() => void retry()}
-        stopAlways={compact}
-      />
       {pickingMod && !compact && <ModPicker mods={mods} pageUrl={pageUrl} onPick={(m) => void editMod(m)} onCancel={() => setPickingMod(false)} />}
       {/* The save that stopped to ask. Neither button is destructive and neither is the default:
           updating rewrites a mod the user may not have meant, keeping both leaves two mods running
@@ -1897,6 +1930,7 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
         <ArtifactPanel
           artifact={artifact}
           busy={busy}
+          saving={savingArtifact}
           canTry={tabId != null}
           selected={shownVersion ?? artifact.current}
           onSelect={setShownVersion}
@@ -2405,6 +2439,8 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
             onManage={() => onOpenSettings?.()}
             thinking={thinking}
             onThinking={chooseThinking}
+            fastMode={fastMode}
+            onFastMode={chooseFastMode}
             onDone={closeSheet}
           />
         </Sheet>
@@ -2415,6 +2451,7 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
             expanded
             artifact={artifact}
             busy={busy}
+            saving={savingArtifact}
             canTry={tabId != null}
             selected={shownVersion ?? artifact.current}
             onSelect={setShownVersion}

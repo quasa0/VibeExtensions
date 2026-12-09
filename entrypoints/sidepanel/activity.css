@@ -1,66 +1,146 @@
 /*
- * The live activity line.
- *
- * The dot is the design system's own `.dot` (styles.css): lime with the glow while things are going
- * well, yellow for a stall, red for a lost connection — the same three states the tool rows use, so
- * a reader learns one vocabulary rather than two. This file adds only what is specific to a status
- * LINE: where it sits, how it is typed, and the pulse.
- *
- * This is the one place in the panel where something is happening right now, so it is the one place
- * that pulses. Warn and error never pulse and never glow — a line that has stopped moving must not
- * pretend it is still going.
- *
- * The row sits between the scrolling message list and the composer and reserves height only while
- * it is showing, so appearing and disappearing never moves the transcript or its scroll position.
- * It is `flex: none` inside the same column, which means it grows downward into the composer's gap
- * rather than pushing the messages up.
+ * Live turn status and inline thinking block, modeled directly after T3 Code:
+ * mounted inside `.messages` at the bottom of the conversation timeline instead of pinned
+ * awkwardly above the composer.
  */
 
+.turn-live {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* ---------- inline collapsible thinking block (T3 Code style) ---------- */
+
+.thought-block {
+  min-width: 0;
+  color: var(--text-3);
+  font: 400 var(--fs-label) / 1.5 var(--font-ui);
+}
+
+.thought-block > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  list-style: none;
+  padding: 2px 6px 2px 2px;
+  border-radius: 6px;
+  cursor: pointer;
+  user-select: none;
+  color: var(--text-3);
+  font: 400 var(--fs-label) / 1.4 var(--font-ui);
+  transition: color 120ms var(--ease-out), background-color 120ms var(--ease-out);
+}
+
+.thought-block > summary::-webkit-details-marker {
+  display: none;
+}
+
+.thought-block > summary:hover {
+  color: var(--text-2);
+  background: var(--surface-2);
+}
+
+.thought-block > summary:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.thought-caret {
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  color: var(--text-3);
+  transition: transform 150ms var(--ease-out);
+}
+
+.thought-block[open] > summary .thought-caret {
+  transform: rotate(90deg);
+}
+
+.thought-block.active .thought-label {
+  color: transparent;
+  background: linear-gradient(90deg, var(--text-3) 35%, var(--text-1) 50%, var(--text-3) 65%) 100% 0 / 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: shimmer 2.2s linear infinite;
+}
+
+.thought-body {
+  margin: 4px 0 2px 7px;
+  padding: 2px 0 2px 12px;
+  border-left: 2px solid var(--border-card);
+  max-height: 180px;
+  overflow-y: auto;
+  color: var(--text-3);
+  font: 400 var(--fs-label) / 1.55 var(--font-ui);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- inline live working status row ---------- */
+
 .activity {
-  flex: none;
   display: flex;
   align-items: center;
-  gap: var(--sp-2);
-  min-height: 22px;
-  padding: var(--sp-2) var(--sp-4);
-  background: var(--surface-1);
-  border-top: 1px solid var(--border-hair);
-  font: 400 var(--fs-meta) / 1.35 var(--font-ui);
-  color: var(--text-2);
+  gap: 7px;
+  min-height: 24px;
+  padding: 2px 4px;
+  background: none;
+  border: 0;
+  font: 400 var(--fs-label) / 1.4 var(--font-ui);
+  color: var(--text-3);
+  min-width: 0;
   overflow: hidden;
 }
 
-/*
- * The two states that are not alive. Colour never carries them alone: every warning and error line
- * says a word ("failed", "interrupted") beside its dot.
- */
-.activity.warn {
-  color: var(--warn-text);
+.activity-spinner,
+.activity-icon {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  color: var(--text-3);
 }
 
-.activity.error {
-  color: var(--error-text);
+.activity-spinner .ico {
+  width: 14px;
+  height: 14px;
+  animation: spin 900ms linear infinite;
 }
 
-.activity.warn .dot {
-  background: var(--dot-warn);
-}
-
-.activity.error .dot {
-  background: var(--dot-error);
+.activity-icon .ico {
+  width: 15px;
+  height: 15px;
 }
 
 .activity-label {
+  flex: none;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* A tool name or a selector is an identifier, so it wears the mono face the rest of the UI uses. */
+.activity:not(.warn):not(.error) .activity-label {
+  color: transparent;
+  background: linear-gradient(90deg, var(--text-3) 35%, var(--text-1) 50%, var(--text-3) 65%) 100% 0 / 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: shimmer 2.2s linear infinite;
+}
+
 .activity-mono {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-family: var(--font-mono);
-  color: var(--text-1);
+  font-size: var(--fs-meta);
+  color: var(--text-3);
 }
 
 .activity-sep {
@@ -70,70 +150,74 @@
 
 .activity-seg {
   flex: none;
+  font-size: var(--fs-meta);
   font-variant-numeric: tabular-nums;
+  color: var(--text-3);
 }
 
-/* The inline action is a text button, not a third block competing with the composer's buttons. */
+/* Warn & error states: quiet inline card with action pill. */
+.activity.warn,
+.activity.error {
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border-card);
+  background: var(--surface-1);
+}
+
+.activity.warn {
+  color: var(--warn-text);
+  background: var(--warn-bg);
+  border-color: var(--warn);
+}
+
+.activity.warn .activity-icon,
+.activity.warn .activity-seg,
+.activity.warn .activity-sep {
+  color: var(--warn-text);
+}
+
+.activity.error {
+  color: var(--error-text);
+  background: var(--error-bg);
+  border-color: var(--error);
+}
+
+.activity.error .activity-icon,
+.activity.error .activity-seg,
+.activity.error .activity-sep {
+  color: var(--error-text);
+}
+
 .activity button.activity-action {
   flex: none;
   margin-left: auto;
   font-family: var(--font-ui);
-  font-size: var(--fs-label);
+  font-size: var(--fs-meta);
   font-weight: var(--fw-label);
   line-height: 1;
   background: none;
-  border: 0;
-  padding: 2px 0;
-  color: var(--primary-text);
+  border: 1px solid currentColor;
+  border-radius: var(--r-pill);
+  padding: 4px 10px;
+  color: inherit;
   cursor: pointer;
+  transition: opacity 120ms ease;
 }
 
 .activity button.activity-action:hover {
-  color: var(--accent-text);
+  opacity: 0.85;
 }
 
-/* In warn and error the action belongs to the state it sits in, so it takes that colour. */
-.activity.warn button.activity-action,
-.activity.error button.activity-action {
-  color: inherit;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
+@media (prefers-reduced-motion: reduce) {
+  .activity-spinner .ico,
+  .thought-block.active .thought-label,
+  .activity:not(.warn):not(.error) .activity-label {
+    animation: none;
+  }
 
-/*
- * The model's reasoning while it thinks, under the line and collapsed by default. A terminal
- * readout in the BBS style: mono text on the raised surface, square corners, a cyan (info) rail.
- * Capped in height so a long think scrolls inside itself and never pushes the composer away.
- */
-.activity-thinking {
-  flex: none;
-  padding: 0 var(--sp-4) var(--sp-2);
-  background: var(--surface-1);
-  font: 400 var(--fs-meta) / 1.35 var(--font-ui);
-  color: var(--text-2);
-}
-
-.activity-thinking > summary {
-  cursor: pointer;
-  font-size: var(--fs-label);
-  font-weight: var(--fw-label);
-  color: var(--info-text);
-}
-
-.activity-thinking > summary:focus-visible {
-  outline: 2px solid var(--info);
-  outline-offset: 2px;
-}
-
-.activity-thinking > pre {
-  margin: var(--sp-2) 0 0;
-  max-height: 8.5em;
-  overflow: auto;
-  padding: var(--sp-2) var(--sp-3);
-  background: var(--surface-2);
-  border-radius: var(--r-field);
-  font-family: var(--font-mono);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  color: var(--text-2);
+  .thought-block.active .thought-label,
+  .activity:not(.warn):not(.error) .activity-label {
+    color: var(--text-2);
+    background: none;
+  }
 }

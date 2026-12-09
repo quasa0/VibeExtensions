@@ -1,5 +1,15 @@
 # Worklog
 
+## 2026-12-10 Fast mode, Save button fix, and T3 Code inline thinking & working status (main)
+
+Changed
+- Save button fix: stopped late non-active port events (`note`, `status: idle`) from re-adding finished chats to `runningChats`, awaited `warnIfStorageLow` before posting `done`, decoupled `ArtifactPanel`'s Save button from `busy` (now uses a dedicated `saving` flag with `"Saving…"` feedback), and fixed CSS specificity on `.chat > .artifact .artifact-actions button.btn.primary:disabled`.
+- Fast mode (`lib/fastmode.ts`): added per-chat + remembered `fastMode` across Anthropic frontier models (`speed: "fast"` + `anthropic-beta: fast-mode-2026-02-01`), ChatGPT/Codex subscription (`service_tier: "priority"`), and OpenAI API (`api.openai.com`, `service_tier: "priority"`), with automatic 400/422 fallback to standard speed if a model/tier rejects it. Added a T3-style `⚡ Fast` pill in the composer footer and a Fast mode switch in the model picker popover when supported.
+- Inline thinking & working status (`Activity.tsx`, `activity.css`, `Chat.tsx`): moved thinking and live run status inline into `.messages` at the end of the transcript timeline instead of pinned above the composer. Replaced the cyan bottom `Show thinking` `<pre>` bar with T3 Code's collapsible inline thought block (`Thinking` shimmering while active, `Thought` once writing starts, muted UI prose with left border) and inline shimmering status (`Working`, `Thinking`, humanized tool verbs + elapsed timer + spinner).
+
+Verification
+- `npm run typecheck` clean, 1,322 unit tests pass (including `test/fastmode.test.ts` and WCAG contrast gate), full Playwright smoke suite passes across every flow, all 33 screenshots regenerated, production bundle built to `.output/chrome-mv3` (1.38 MB).
+
 ## 2026-12-09 Full UI coherence pass across Chat, Mods, Settings, and Dashboard (main)
 
 Changed

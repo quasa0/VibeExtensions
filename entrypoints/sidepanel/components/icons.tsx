@@ -88,6 +88,9 @@ export function ImageIcon() {
 export function CodeIcon() {
   return <Icon size={14}><path d="m16 18 6-6-6-6M8 6l-6 6 6 6" /></Icon>;
 }
+export function ZapIcon({ size = 14 }: { size?: number }) {
+  return <Icon size={size}><path d="M13 2 3 14h7l-1 8 10-12h-7l1-8Z" /></Icon>;
+}
 
 // ---- transcript glyphs: one per tool, in T3 Code's work-log style (16px, 2px stroke) ----
 export function CopyIcon() {

@@ -1,36 +1,24 @@
 import { useEffect, useState } from 'react';
-import { activityFor, TICK_MS, type ChatActivity, type Phase } from '@/lib/activity';
+import { activityFor, TICK_MS, type Activity as ActivityModel, type ChatActivity, type Phase } from '@/lib/activity';
+import { humanToolRow } from '@/lib/transcript';
+import { AlertIcon, ChevronRightIcon, SpinnerIcon } from './components/icons';
 import './activity.css';
 
-/**
- * The one live line that says what the run is doing, and — the point of it — whether it has stopped
- * doing anything. Everything about the wording lives in lib/activity.ts; this owns only the clock
- * and the markup.
- *
- * It renders nothing at all when the run is over, so it cannot leave an empty row behind. It is
- * mounted outside the scrolling message list (above the composer), so appearing and disappearing
- * never moves the transcript.
- *
- * It shows ONE chat: the visible one. Runs are keyed by chat and several can be in flight at once,
- * so the panel keeps a line per chat (lib/activity.ts) and hands this component the entry for the
- * chat on screen. Switching chats therefore swaps the line rather than carrying one chat's progress
- * over to another.
- */
 export interface ActivityProps {
   /** What the background last said it was doing. 'idle' hides the line. */
   phase: Phase;
   tool?: string;
   detail?: string;
   iteration?: number;
-  /** performance.now()-style timestamp of when the current run started. */
+  /** Date.now() timestamp of when the current run started. */
   startedAt: number | null;
-  /** …and of the last event of any kind from the port. Silence here is what a stall is. */
+  /** Date.now() timestamp of the last event of any kind from the port. */
   lastEventAt: number | null;
-  /** Set once text has streamed in the current model phase: "waiting" has become "writing". */
+  /** Set once text has streamed in the current model phase. */
   writing?: boolean;
   /** Reasoning characters streamed in the current model phase. */
   thinkingChars?: number;
-  /** The tail of that reasoning, shown in a collapsed "thinking" view under the line. */
+  /** The tail of that reasoning, shown in an inline T3-style collapsible thought block. */
   thinkingText?: string;
   /** Messages the user sent that have not entered the conversation yet. */
   queued?: number;
@@ -40,21 +28,41 @@ export interface ActivityProps {
   retry?: ChatActivity['retry'];
   onStop: () => void;
   onRetry: () => void;
-  /**
-   * Offer Stop for the whole run, not only once it has stalled. The panel has a Stop button beside
-   * Send for as long as a run lasts, so its line only needs one when something looks wrong. The
-   * compact shell (iPhone, iPad) has ONE button beside the message box, which is Queue the moment
-   * there is something typed, and this line is then the only Stop on screen.
-   */
+  /** Offer Stop for the whole run (compact phone shell). */
   stopAlways?: boolean;
+}
+
+/**
+ * Translate the state machine's internal phase/tool wording into T3 Code's calm, human inline
+ * working status: "Working", "Thinking", "Reading page", "Finding elements #nav", etc.
+ */
+function displayLiveStatus(
+  props: Pick<ActivityProps, 'phase' | 'tool' | 'detail' | 'writing' | 'thinkingChars'>,
+  a: ActivityModel,
+): { label: string; mono?: string; monoAfter?: boolean } {
+  if (props.phase === 'tool' && props.tool) {
+    const input: Record<string, unknown> = {};
+    if (props.detail) {
+      if (props.tool === 'wait_for') {
+        const waited = props.detail.replace(/^waiting for\s+/i, '').trim();
+        return { label: 'Waiting for', mono: waited || undefined, monoAfter: true };
+      }
+      if (/^[.#[:*]/.test(props.detail) && !/\s/.test(props.detail)) input.selector = props.detail;
+      else input.description = props.detail;
+    }
+    const h = humanToolRow(props.tool, input, true);
+    return { label: h.verb, mono: h.detail, monoAfter: true };
+  }
+  if (props.writing) return { label: 'Working' };
+  if (props.thinkingChars) return { label: 'Thinking' };
+  if (/still waiting/i.test(a.label)) return { label: 'Still working' };
+  return { label: 'Working' };
 }
 
 export function Activity(props: ActivityProps) {
   const { phase, startedAt, lastEventAt, disconnected } = props;
   const showing = disconnected || phase !== 'idle';
 
-  // One interval while the line is up, so the elapsed timer ticks and the stall thresholds are
-  // crossed even when the port has gone completely quiet — which is exactly the case that matters.
   const [, setTick] = useState(0);
   useEffect(() => {
     if (!showing) return;
@@ -79,46 +87,72 @@ export function Activity(props: ActivityProps) {
     retry: props.retry ? { ...props.retry, remainingMs: props.retry.until - now } : undefined,
   });
   if (!a) return null;
+
   const action = a.action ?? (props.stopAlways ? 'stop' : undefined);
   const thought = phase === 'model' && !disconnected ? props.thinkingText?.trim() : '';
+  const activelyThinking = !!thought && !props.writing;
+  const isLive = a.tone === 'live';
+  const live = isLive ? displayLiveStatus(props, a) : null;
+  const elapsed = a.segments[0];
 
   return (
-    <>
-    <div className={`activity${a.tone === 'live' ? '' : ` ${a.tone}`}`} role="status" aria-live="polite">
-      {/* The design system's own dot, so a running line reads like a running tool row. */}
-      <span className="dot" aria-hidden="true" />
-      {/* A wait reads "waiting for .result": prose first, identifier second. Everything else leads
-          with the identifier ("find_elements #login"), so the order is a property of the line. */}
-      {a.labelFirst && a.label && <span className="activity-label">{a.label}</span>}
-      {a.mono && <span className="activity-mono activity-seg">{a.mono}</span>}
-      {!a.labelFirst && a.mono && a.label && a.monoJoin === ' · ' && <span className="activity-sep">·</span>}
-      {!a.labelFirst && a.label && <span className="activity-label">{a.label}</span>}
-      {a.segments.map((s) => (
-        <span key={s} style={{ display: 'contents' }}>
-          <span className="activity-sep">·</span>
-          <span className="activity-seg">{s}</span>
-        </span>
-      ))}
-      {action === 'stop' && (
-        <button className="activity-action" onClick={props.onStop}>
-          Stop
-        </button>
+    <div className="turn-live">
+      {thought && (
+        <details className={`thought-block${activelyThinking ? ' active' : ''}`} data-testid="activity-thinking">
+          <summary>
+            <span className="thought-caret" aria-hidden="true">
+              <ChevronRightIcon />
+            </span>
+            <span className="thought-label">{activelyThinking ? 'Thinking' : 'Thought'}</span>
+          </summary>
+          <div className="thought-body">{thought}</div>
+        </details>
       )}
-      {action === 'retry' && (
-        <button className="activity-action" onClick={props.onRetry}>
-          Retry
-        </button>
-      )}
+      <div
+        className={`activity${isLive ? '' : ` ${a.tone}`}`}
+        role="status"
+        aria-live="polite"
+        data-phase={phase}
+        data-tool={props.tool || undefined}
+      >
+        {isLive ? (
+          <>
+            <span className="activity-spinner" aria-hidden="true">
+              <SpinnerIcon />
+            </span>
+            <span className="activity-label">{live?.label}</span>
+            {live?.mono && <span className="activity-mono">{live.mono}</span>}
+            {elapsed && (
+              <span className="activity-seg" aria-label={`elapsed ${elapsed}`}>
+                {elapsed}
+              </span>
+            )}
+          </>
+        ) : (
+          <>
+            <span className="activity-icon" aria-hidden="true">
+              <AlertIcon />
+            </span>
+            <span className="activity-label">{a.label}</span>
+            {a.segments.map((s) => (
+              <span key={s} style={{ display: 'contents' }}>
+                <span className="activity-sep">·</span>
+                <span className="activity-seg">{s}</span>
+              </span>
+            ))}
+          </>
+        )}
+        {action === 'stop' && (
+          <button type="button" className="activity-action" onClick={props.onStop}>
+            Stop
+          </button>
+        )}
+        {action === 'retry' && (
+          <button type="button" className="activity-action" onClick={props.onRetry}>
+            Retry
+          </button>
+        )}
+      </div>
     </div>
-    {/* The model's reasoning, collapsed by default and outside the live region, so a screen reader
-        hears "thinking" once and the text only when someone opens it. Display only: none of this
-        is kept in the transcript or sent back to the model. */}
-    {thought && (
-      <details className="activity-thinking" data-testid="activity-thinking">
-        <summary>Show thinking</summary>
-        <pre>{thought}</pre>
-      </details>
-    )}
-    </>
   );
 }
