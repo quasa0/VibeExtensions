@@ -1,46 +1,38 @@
-// Lightweight MAIN-world network response collector, active by default from document_start.
+// Runtime-registered MAIN-world fetch/XHR hook for explicitly enabled sites ONLY.
 //
-// Wraps window.fetch and XMLHttpRequest on http(s) pages to keep a bounded, memory-capped ring
-// buffer of recent text/JSON responses (e.g. SPA API calls like YouTube's /youtubei/v1/browse).
-//
-// Privacy and safety:
-// - Stays completely in-page until the assistant explicitly calls list_network_requests or
-//   get_network_response on THIS tab. Nothing is sent anywhere automatically.
-// - Never reads or stores request auth headers/cookies; redacts sensitive response headers.
-// - Clones fetch responses inside try/catch so streaming and page behaviour are never disrupted.
-// - Skips video/audio/image/font/binary bodies so YouTube media chunks never bloat memory.
+// Declared with `registration: 'runtime'` so it is NEVER injected on websites unless the user
+// explicitly toggles Network capture ON for that host. Holds ZERO historical buffer in MAIN world:
+// each captured text/JSON entry (with sensitive headers redacted and binary/SSE skipped) is sent
+// one-way to the isolated-world store (entrypoints/netcap-store.content.ts), so third-party page
+// scripts or XSS cannot read historical responses.
 
 import {
-  createNetcapStore,
-  NETCAP_SYMBOL_KEY,
+  NETCAP_MSG_TAG,
   parseRawHeaders,
   sanitizeHeaders,
   shouldCaptureBody,
-  type NetcapStore,
+  type CapturedRequest,
 } from '@/lib/netcap';
 
 export default defineContentScript({
-  matches: ['http://*/*', 'https://*/*'],
-  runAt: 'document_start',
-  world: 'MAIN',
-  allFrames: false,
-  // Safari 16.4 does not support manifest `world: "MAIN"` content scripts.
+  registration: 'runtime',
   exclude: ['safari'],
   main() {
-    const sym = Symbol.for(NETCAP_SYMBOL_KEY);
-    const root = globalThis as unknown as Record<symbol, NetcapStore | undefined>;
-    if (root[sym]) return;
-
-    const store = createNetcapStore(Date.now());
+    const flag = Symbol.for('__ve_netcap_hooked__');
+    const root = globalThis as unknown as Record<symbol, boolean | undefined>;
+    if (root[flag]) return;
     try {
-      Object.defineProperty(root, sym, {
-        value: store,
-        enumerable: false,
-        configurable: false,
-        writable: false,
-      });
+      Object.defineProperty(root, flag, { value: true, enumerable: false, configurable: false, writable: false });
     } catch {
-      root[sym] = store;
+      root[flag] = true;
+    }
+
+    function emit(entry: Omit<CapturedRequest, 'id'>) {
+      try {
+        window.postMessage({ [NETCAP_MSG_TAG]: true, entry }, '*');
+      } catch {
+        /* ignore */
+      }
     }
 
     function resolveUrl(input: unknown): string {
@@ -74,7 +66,7 @@ export default defineContentScript({
               const headers = res.headers ? sanitizeHeaders(res.headers.entries()) : {};
               const decision = shouldCaptureBody(contentType, url);
               if (!decision.capture) {
-                store.record({
+                emit({
                   url,
                   method,
                   kind: 'fetch',
@@ -90,12 +82,11 @@ export default defineContentScript({
                 });
                 return;
               }
-              // Clone so the page's own consumer reads the untouched response stream.
               const clone = res.clone();
               clone
                 .text()
                 .then((body) => {
-                  store.record({
+                  emit({
                     url,
                     method,
                     kind: 'fetch',
@@ -111,7 +102,7 @@ export default defineContentScript({
                   });
                 })
                 .catch(() => {
-                  store.record({
+                  emit({
                     url,
                     method,
                     kind: 'fetch',
@@ -132,7 +123,7 @@ export default defineContentScript({
           },
           () => {
             try {
-              store.record({
+              emit({
                 url,
                 method,
                 kind: 'fetch',
@@ -190,7 +181,7 @@ export default defineContentScript({
                   const headers = parseRawHeaders(this.getAllResponseHeaders?.() ?? '');
                   const decision = shouldCaptureBody(contentType, meta.url);
                   if (!decision.capture) {
-                    store.record({
+                    emit({
                       url: meta.url,
                       method: meta.method,
                       kind: 'xhr',
@@ -216,7 +207,7 @@ export default defineContentScript({
                   } else {
                     skippedReason = `responseType=${rt}`;
                   }
-                  store.record({
+                  emit({
                     url: meta.url,
                     method: meta.method,
                     kind: 'xhr',

@@ -1,10 +1,14 @@
-// Pure helpers for current-tab network response inspection.
+// Pure helpers for per-site current-tab network response inspection.
 //
-// Shared between the MAIN-world document_start collector (entrypoints/netcap.content.ts),
-// the background worker (entrypoints/background.ts), the agent loop (lib/agent/loop.ts),
-// and node unit tests (test/netcap.test.ts). No DOM or chrome.* imports.
+// Shared between the runtime-registered MAIN-world hook (entrypoints/netcap.content.ts),
+// the isolated-world store (entrypoints/netcap-store.content.ts), the background worker
+// (entrypoints/background.ts), the agent loop (lib/agent/loop.ts), and node unit tests
+// (test/netcap.test.ts). No DOM or chrome.* imports.
 
-export const NETCAP_SYMBOL_KEY = '__ve_netcap__';
+export const NETCAP_HOSTS_KEY = 'netcap.hosts';
+export const NETCAP_MSG_TAG = '__ve_netcap_msg__';
+export const NETCAP_MAIN_SCRIPT_ID = 've-netcap-main';
+export const NETCAP_STORE_SCRIPT_ID = 've-netcap-store';
 export const NETCAP_MAX_ENTRIES = 150;
 export const NETCAP_MAX_BODY_CHARS = 2_000_000;
 export const NETCAP_MAX_TOTAL_BODY_CHARS = 12_000_000;
@@ -55,6 +59,10 @@ export interface NetcapListOptions {
 
 export interface NetcapListResult {
   active: boolean;
+  /** Whether network capture is toggled on for this tab's host. */
+  enabled?: boolean;
+  /** Normalized hostname of the tab, when http(s). */
+  host?: string;
   startedAt: number;
   totalCaptured: number;
   shown: number;
@@ -81,6 +89,72 @@ export type NetcapReadResult =
       search?: { query: string; matches: number; shown: number };
     }
   | { ok: false; error: string };
+
+// ---------- Per-site allowlist helpers ----------
+
+/**
+ * Normalize an http(s) URL or bare hostname into a clean lowercase hostname for per-site capture.
+ * Rejects non-http(s) URLs (chrome://, about:, file://, extension pages) and malformed hosts.
+ */
+export function normalizeNetcapHost(input: string): string | null {
+  const raw = String(input ?? '').trim();
+  if (!raw) return null;
+  try {
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(raw)) {
+      const u = new URL(raw);
+      if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+      const host = u.hostname.toLowerCase();
+      return host || null;
+    }
+    if (raw.includes(':')) {
+      // Bare non-http scheme like about:blank or host:port
+      if (!/^[a-z0-9.-]+:\d+$/i.test(raw)) return null;
+      const host = raw.split(':')[0]!.toLowerCase();
+      return host || null;
+    }
+    const u = new URL(`https://${raw}`);
+    const host = u.hostname.toLowerCase();
+    return host && !host.includes('/') && !host.includes('*') ? host : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Exact-host Chrome match pattern for dynamic content script registration. */
+export function netcapMatchPattern(host: string): string {
+  return `*://${host}/*`;
+}
+
+/** Clean, deduplicate, and sort a stored host list. */
+export function normalizeNetcapHosts(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const set = new Set<string>();
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    const h = normalizeNetcapHost(item);
+    if (h) set.add(h);
+  }
+  return [...set].sort();
+}
+
+/** Whether network capture is enabled for this URL or hostname. */
+export function isNetcapHostEnabled(hosts: readonly string[], urlOrHost: string): boolean {
+  const h = normalizeNetcapHost(urlOrHost);
+  return h !== null && hosts.includes(h);
+}
+
+/** Add or remove one host from the enabled list. */
+export function toggleNetcapHost(hosts: readonly string[], urlOrHost: string, enabled?: boolean): string[] {
+  const h = normalizeNetcapHost(urlOrHost);
+  const next = new Set(normalizeNetcapHosts(hosts));
+  if (!h) return [...next].sort();
+  const shouldEnable = enabled ?? !next.has(h);
+  if (shouldEnable) next.add(h);
+  else next.delete(h);
+  return [...next].sort();
+}
+
+// ---------- Header redaction & body filtering ----------
 
 /**
  * Headers that must never be stored or exposed to the assistant.
@@ -114,13 +188,20 @@ export function parseRawHeaders(raw: string): Record<string, string> {
   return sanitizeHeaders(pairs);
 }
 
-const BINARY_CT_RE = /^(image|video|audio|font)\/|application\/(octet-stream|pdf|zip|gzip|wasm|x-protobuf|grpc|vnd\.apple\.mpegurl|dash\+xml)/i;
-const TEXT_CT_RE = /(json|text\/|javascript|ecmascript|xml|html|graphql|x-www-form-urlencoded|event-stream|\+json|\+xml)/i;
-const BINARY_URL_RE = /\.(mp4|m4s|m4a|m4v|webm|ts|mp3|ogg|wav|flac|png|jpe?g|gif|webp|avif|ico|svgz|woff2?|ttf|otf|eot|pdf|zip|gz|br|wasm)(\?|$)/i;
+const STREAM_CT_RE = /^text\/event-stream$/i;
+const BINARY_CT_RE =
+  /^(image|video|audio|font)\/|application\/(octet-stream|pdf|zip|gzip|wasm|x-protobuf|grpc|vnd\.apple\.mpegurl|dash\+xml)/i;
+const TEXT_CT_RE = /(json|text\/|javascript|ecmascript|xml|html|graphql|x-www-form-urlencoded|\+json|\+xml)/i;
+const BINARY_URL_RE =
+  /\.(mp4|m4s|m4a|m4v|webm|ts|mp3|ogg|wav|flac|png|jpe?g|gif|webp|avif|ico|svgz|woff2?|ttf|otf|eot|pdf|zip|gz|br|wasm)(\?|$)/i;
 
-/** Decide whether a response body should be buffered as text/JSON, or skipped to avoid binary/media bloat. */
+/**
+ * Decide whether a response body should be buffered as text/JSON, or skipped to avoid
+ * binary/media/SSE-stream bloat.
+ */
 export function shouldCaptureBody(contentType: string, url: string): { capture: true } | { capture: false; reason: string } {
   const ct = (contentType || '').split(';')[0]?.trim().toLowerCase() ?? '';
+  if (ct && STREAM_CT_RE.test(ct)) return { capture: false, reason: 'streaming (text/event-stream)' };
   if (ct && BINARY_CT_RE.test(ct)) return { capture: false, reason: `binary (${ct})` };
   if (ct && TEXT_CT_RE.test(ct)) return { capture: true };
   if (BINARY_URL_RE.test(url)) return { capture: false, reason: 'media/binary URL' };
@@ -128,17 +209,14 @@ export function shouldCaptureBody(contentType: string, url: string): { capture: 
   return { capture: true };
 }
 
-/** Strip sensitive query parameters (tokens/keys/signatures) only for display? No — keep URL accurate for matching, but cap runaway length. */
+/** Cap runaway URL length in stored metadata. */
 export function cleanUrlForRecord(url: string): string {
   const s = String(url || '').trim();
   return s.length > 1000 ? `${s.slice(0, 999)}…` : s;
 }
 
-/**
- * Pure bounded ring buffer used by the MAIN-world collector (and directly unit tested).
- * Keeps the most recent NETCAP_MAX_ENTRIES requests and evicts oldest stored bodies whenever
- * total buffered characters exceed NETCAP_MAX_TOTAL_BODY_CHARS.
- */
+// ---------- Bounded isolated-world ring buffer ----------
+
 export interface NetcapStore {
   readonly startedAt: number;
   record(entry: Omit<CapturedRequest, 'id'>): CapturedRequest;
@@ -223,6 +301,7 @@ export function createNetcapStore(
       const slice = matched.slice(-limit).reverse();
       return {
         active: true,
+        enabled: true,
         startedAt,
         totalCaptured: entries.length,
         shown: slice.length,
@@ -335,14 +414,22 @@ function fmtSize(chars: number): string {
 
 /** Format `list_network_requests` output cleanly for the assistant. */
 export function formatNetworkList(res: NetcapListResult): string {
-  if (!res.active) {
+  if (res.enabled === false) {
+    const where = res.host ? ` for ${res.host}` : ' for this site';
     return (
-      'Network capture is not active on this page yet (the tab was likely opened before VibeExtensions loaded, or is a restricted page). ' +
-      'Reload the tab (e.g. run_script("location.reload()", then_wait: { load: "complete" })) to capture page-load and SPA fetch/XHR responses.'
+      `Network capture is off${where} (per-site opt-in). ` +
+      'Ask the user to turn on "Network capture" in the side panel "…" menu and reload the tab if they want you to inspect fetch/XHR responses here.'
+    );
+  }
+  if (!res.active) {
+    const where = res.host ? ` for ${res.host}` : '';
+    return (
+      `Network capture is enabled${where}, but this tab was loaded before it was turned on. ` +
+      'Reload the tab (e.g. run_script("location.reload()", then_wait: { load: "complete" })) to capture page-load and SPA fetch/XHR responses from document_start.'
     );
   }
   const lines: string[] = [
-    `Captured ${res.totalCaptured} fetch/XHR request(s) on this tab (showing ${res.shown}, newest first).`,
+    `Captured ${res.totalCaptured} fetch/XHR request(s) on ${res.host || 'this tab'} (showing ${res.shown}, newest first).`,
   ];
   if (!res.requests.length) {
     lines.push('No matching requests. If the request happened before reload/navigation, reload the tab to capture it from document_start.');

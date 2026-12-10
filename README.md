@@ -36,7 +36,7 @@ Open the side panel on any page, describe what you want changed, and **VibeExten
 
 ## Features
 
-- **Real page &amp; network inspection** — Reads a pruned DOM, queries elements, inspects computed styles, captures current-tab `fetch`/`XHR` JSON responses from `document_start` (with sensitive headers redacted and search/pagination), inspects page-world JS state, captures tab screenshots, and tests scripts live before proposing a mod you can **Try** and **Save**.
+- **Real page &amp; per-site network inspection** — Reads a pruned DOM, queries elements, inspects computed styles, supports per-site opt-in `fetch`/`XHR` JSON capture (off by default; toggle per website in `…`, with sensitive headers redacted, SSE streams skipped, and isolated-world storage), inspects page-world JS state, captures tab screenshots, and tests scripts live before proposing a mod you can **Try** and **Save**.
 - **Instant steering, never queued** — Sending a message while the model is still replying interrupts the current turn and steers immediately, keeping the partial reply intact.
 - **Inline thinking &amp; work log** — Reasoning traces sit cleanly inline inside the transcript (collapsible) alongside compact tool rows and a live working status line.
 - **Fast mode &amp; Thinking controls** — Toggle **Fast** mode on supported Anthropic, OpenAI, and ChatGPT/Codex models (with automatic fallback), and adjust reasoning effort per chat right from the composer.

@@ -110,7 +110,7 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'list_network_requests',
     description:
-      'List recent fetch and XMLHttpRequest responses captured automatically on the current tab (from document_start). Shows id, status, method, URL, content type, captured size, and duration; never returns bodies automatically. Use filter (e.g. "/youtubei/v1/browse", "graphql", "json") to narrow results, then call get_network_response with an id. Inspection-only: a saved isolated-world mod cannot read past network responses.',
+      'List recent fetch and XMLHttpRequest responses captured on the current tab (when per-site Network capture is toggled on for this website in the side panel "…" menu). Shows id, status, method, URL, content type, captured size, and duration; never returns bodies automatically. Use filter (e.g. "/youtubei/v1/browse", "graphql", "json") to narrow results, then call get_network_response with an id. Inspection-only: a saved isolated-world mod cannot read past network responses.',
     inputSchema: {
       type: 'object',
       properties: {

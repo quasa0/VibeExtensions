@@ -126,6 +126,10 @@ export type RpcRequest =
   | { type: 'oauth.signout'; kind: OAuthKind }
   /** List one connection's models (lib/modellist.ts) and cache the answer on it. */
   | { type: 'models.list'; connectionId: string }
+  /** Sites with per-site network capture enabled (lib/netcap.ts). */
+  | { type: 'netcap.listHosts' }
+  /** Toggle network capture on or off for one website host, updating dynamic content script registration. */
+  | { type: 'netcap.setHost'; host: string; enabled: boolean }
   /**
    * What the panel asks the moment it has opened its port: which chats are running right now (and
    * what each is doing), and which have a run that stopped short and can be resumed. Answered only
@@ -165,6 +169,8 @@ interface RpcResults {
   'oauth.poll': OAuthLoginState;
   'oauth.restore': OAuthLoginState;
   'models.list': ModelListResult;
+  'netcap.listHosts': { hosts: string[] };
+  'netcap.setHost': { hosts: string[]; host: string | null; enabled: boolean };
   'chats.list': Chat[];
   'chats.listAll': Chat[];
   'chats.transcript': ChatItem[];

@@ -94,3 +94,11 @@ Runtime assumptions and blockers
   - Added `list_network_requests`, `get_network_response` (paginated + substring snippet search), and `run_script(world?: 'isolated' | 'main')` in `lib/agent/tools.ts`, `lib/agent/loop.ts`, `lib/agent/prompt.ts`, `lib/transcript.ts`, and `entrypoints/background.ts`.
   - Updated `SYSTEM_PROMPT` to clearly distinguish inspection-only capabilities from what saved isolated-world userscripts can read on every visit.
 - **Checks:** `npm run typecheck` clean, `npm test` 1,328/1,328 pass (including 6 new `test/netcap.test.ts` tests), real Chromium end-to-end `netcap` capture & redaction test passed, `npm run build` clean (1.41 MB).
+
+
+## 2026-12-10 — Per-site opt-in network capture & isolated-world storage
+
+- Switched network capture from always-on static content script to **per-site opt-in** using WXT `registration: 'runtime'` + dynamic `chrome.scripting.registerContentScripts` only for explicitly enabled hostnames (`*://<host>/*`), leaving `fetch`/`XHR` completely untouched on every other website.
+- Moved the captured ring buffer out of `MAIN` world into a runtime-registered isolated-world store (`entrypoints/netcap-store.content.ts`) so page scripts / XSS cannot read historical responses, and excluded `text/event-stream` SSE streams from body cloning.
+- Added a **Network capture** On/Off toggle in the side panel `…` menu (`App.tsx`) and an enabled-sites list with Remove buttons in **Settings** (`SettingsView.tsx`).
+- Verified: `npm run typecheck` clean, `npm test` 1,329/1,329 pass, real Chromium E2E test verified default-OFF `[native code]`, per-site ON isolated capture + SSE skip + `Set-Cookie` redaction, and OFF restoration; `npm run build` clean (1.42 MB).

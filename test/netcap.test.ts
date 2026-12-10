@@ -4,11 +4,35 @@ import {
   createNetcapStore,
   formatNetworkList,
   formatNetworkResponse,
+  isNetcapHostEnabled,
+  netcapMatchPattern,
+  normalizeNetcapHost,
   parseRawHeaders,
   sanitizeHeaders,
   shouldCaptureBody,
+  toggleNetcapHost,
 } from '../lib/netcap.ts';
 import { TOOLS } from '../lib/agent/tools.ts';
+
+test('per-site host normalization, matching, and toggling', () => {
+  assert.equal(normalizeNetcapHost('https://www.YouTube.com/@joerogan/videos'), 'www.youtube.com');
+  assert.equal(normalizeNetcapHost('http://127.0.0.1:8080/test'), '127.0.0.1');
+  assert.equal(normalizeNetcapHost('chrome://extensions'), null);
+  assert.equal(normalizeNetcapHost('about:blank'), null);
+  assert.equal(normalizeNetcapHost('file:///tmp/a.html'), null);
+  assert.equal(netcapMatchPattern('www.youtube.com'), '*://www.youtube.com/*');
+
+  let hosts: string[] = [];
+  hosts = toggleNetcapHost(hosts, 'https://www.youtube.com/watch?v=1', true);
+  assert.deepEqual(hosts, ['www.youtube.com']);
+  assert.equal(isNetcapHostEnabled(hosts, 'https://www.youtube.com/@joerogan/videos'), true);
+  assert.equal(isNetcapHostEnabled(hosts, 'https://mail.google.com/'), false);
+
+  hosts = toggleNetcapHost(hosts, 'example.com', true);
+  assert.deepEqual(hosts, ['example.com', 'www.youtube.com']);
+  hosts = toggleNetcapHost(hosts, 'www.youtube.com', false);
+  assert.deepEqual(hosts, ['example.com']);
+});
 
 test('sanitizeHeaders strips cookies, auth, tokens, secrets, and API keys', () => {
   const clean = sanitizeHeaders([
@@ -32,9 +56,11 @@ test('parseRawHeaders parses CRLF lines and redacts sensitive headers', () => {
   assert.deepEqual(parsed, { 'content-type': 'application/json', 'x-request-id': 'req-7' });
 });
 
-test('shouldCaptureBody captures JSON/text and skips video/images/fonts/binary', () => {
+test('shouldCaptureBody captures JSON/text and skips SSE streams, video, images, fonts, binary', () => {
   assert.deepEqual(shouldCaptureBody('application/json; charset=utf-8', 'https://www.youtube.com/youtubei/v1/browse'), { capture: true });
   assert.deepEqual(shouldCaptureBody('text/plain', 'https://example.com/data'), { capture: true });
+  assert.equal(shouldCaptureBody('text/event-stream', 'https://chatgpt.com/backend-api/conversation').capture, false);
+  assert.equal(shouldCaptureBody('text/event-stream; charset=utf-8', 'https://claude.ai/api/stream').capture, false);
   assert.equal(shouldCaptureBody('video/mp4', 'https://rr1.googlevideo.com/videoplayback').capture, false);
   assert.equal(shouldCaptureBody('image/webp', 'https://i.ytimg.com/vi/abc/hqdefault.webp').capture, false);
   assert.equal(shouldCaptureBody('font/woff2', 'https://fonts.gstatic.com/s/a.woff2').capture, false);
@@ -117,9 +143,13 @@ test('ring buffer filters, sorts newest-first, paginates, searches, and evicts o
   if (!evicted.ok) assert.match(evicted.error, /evicted/);
 });
 
-test('formatNetworkList explains how to activate capture when inactive', () => {
-  const msg = formatNetworkList({ active: false, startedAt: 0, totalCaptured: 0, shown: 0, requests: [] });
-  assert.match(msg, /Reload the tab/);
+test('formatNetworkList distinguishes site-disabled from enabled-needs-reload', () => {
+  const off = formatNetworkList({ active: false, enabled: false, host: 'www.youtube.com', startedAt: 0, totalCaptured: 0, shown: 0, requests: [] });
+  assert.match(off, /Network capture is off for www\.youtube\.com/);
+  assert.match(off, /…/);
+
+  const needsReload = formatNetworkList({ active: false, enabled: true, host: 'www.youtube.com', startedAt: 0, totalCaptured: 0, shown: 0, requests: [] });
+  assert.match(needsReload, /Reload the tab/);
 });
 
 test('agent tools expose list_network_requests, get_network_response, and run_script world option', () => {

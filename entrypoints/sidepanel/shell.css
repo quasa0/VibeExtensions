@@ -219,6 +219,54 @@
   background: var(--surface-2);
 }
 
+.app[data-surface='panel'] .header-pop .menu-row .grow {
+  flex: 1 1 auto;
+  text-align: left;
+}
+
+.app[data-surface='panel'] .header-pop .menu-state {
+  flex: none;
+  font: 500 var(--fs-meta) / 1 var(--font-ui);
+  color: var(--text-3);
+}
+
+.app[data-surface='panel'] .header-pop .menu-state.on {
+  color: var(--live);
+}
+
+.netcap-sites {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin: var(--sp-1) 0;
+}
+
+.netcap-site-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-2);
+  border: 1px solid var(--border-card);
+  border-radius: var(--r-field);
+  background: var(--surface-1);
+}
+
+.netcap-site-row .mono {
+  font-size: var(--fs-meta);
+  color: var(--text-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.netcap-site-row button {
+  flex: none;
+  padding: 2px 8px;
+  min-height: 24px;
+  font-size: var(--fs-meta);
+}
+
 .app[data-surface='panel'] .header-pop button.menu-row:disabled {
   color: var(--btn-disabled-fg);
   cursor: default;

@@ -36,12 +36,18 @@ import { createProvider } from '@/lib/providers';
 import { VISION_FALLBACK_PANEL_NOTE, createVisionMemory, resolveImagesSetting, visionKeyFor } from '@/lib/providers/vision';
 import { MAX_EDGE, SCREENSHOT_CAPTURE_FORMAT, SCREENSHOT_QUALITY, fitWithin, parseDataUrl } from '@/lib/images';
 import {
-  NETCAP_SYMBOL_KEY,
+  isNetcapHostEnabled,
+  NETCAP_HOSTS_KEY,
+  NETCAP_MAIN_SCRIPT_ID,
+  NETCAP_STORE_SCRIPT_ID,
+  netcapMatchPattern,
+  normalizeNetcapHost,
+  normalizeNetcapHosts,
+  toggleNetcapHost,
   type NetcapListOptions,
   type NetcapListResult,
   type NetcapReadOptions,
   type NetcapReadResult,
-  type NetcapStore,
 } from '@/lib/netcap';
 import { SAFARI_BUILD, SUBSCRIPTIONS_OFF, isSubscriptionProvider, unavailableProviderMessage } from '@/lib/buildflags';
 import { listFailureMessage, listWithFallback, modelsRequest, parseModelIds, type ModelListResult, type ModelListTarget } from '@/lib/modellist';
@@ -155,6 +161,11 @@ export default defineBackground(() => {
   // object, so any write is worth re-reading the scope from.
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes.settings) void applyPanelScope();
+    if (area === 'local' && changes[NETCAP_HOSTS_KEY]) {
+      void syncNetcapScripts(normalizeNetcapHosts(changes[NETCAP_HOSTS_KEY].newValue)).catch((e: unknown) =>
+        console.warn('[usermods] netcap sync', e),
+      );
+    }
   });
 
   chrome.runtime.onInstalled.addListener(() => void bootstrap());
@@ -1107,6 +1118,54 @@ async function bootstrap() {
   } catch (e) {
     console.warn('[usermods] .user.js redirect', e);
   }
+  try {
+    await syncNetcapScripts(await loadNetcapHosts());
+  } catch (e) {
+    console.warn('[usermods] netcap sync', e);
+  }
+}
+
+async function loadNetcapHosts(): Promise<string[]> {
+  const got = await chrome.storage.local.get(NETCAP_HOSTS_KEY);
+  return normalizeNetcapHosts(got[NETCAP_HOSTS_KEY]);
+}
+
+let netcapSyncChain: Promise<void> = Promise.resolve();
+
+function syncNetcapScripts(hosts: readonly string[]): Promise<void> {
+  const run = async () => {
+    if (SAFARI_BUILD || !chrome.scripting?.registerContentScripts) return;
+    const ids = [NETCAP_MAIN_SCRIPT_ID, NETCAP_STORE_SCRIPT_ID];
+    const existing = await chrome.scripting.getRegisteredContentScripts({ ids }).catch(() => []);
+    if (existing.length) {
+      await chrome.scripting.unregisterContentScripts({ ids: existing.map((s) => s.id) }).catch(() => {});
+    }
+    const clean = normalizeNetcapHosts(hosts);
+    if (!clean.length) return;
+    const matches = clean.map(netcapMatchPattern);
+    await chrome.scripting.registerContentScripts([
+      {
+        id: NETCAP_MAIN_SCRIPT_ID,
+        matches,
+        js: ['content-scripts/netcap.js'],
+        runAt: 'document_start',
+        world: 'MAIN',
+        allFrames: false,
+        persistAcrossSessions: true,
+      },
+      {
+        id: NETCAP_STORE_SCRIPT_ID,
+        matches,
+        js: ['content-scripts/netcap-store.js'],
+        runAt: 'document_start',
+        world: 'ISOLATED',
+        allFrames: false,
+        persistAcrossSessions: true,
+      },
+    ]);
+  };
+  netcapSyncChain = netcapSyncChain.then(run, run);
+  return netcapSyncChain;
 }
 
 /**
@@ -1575,6 +1634,17 @@ async function handleRpc(req: RpcRequest): Promise<unknown> {
       return { ok: true };
     case 'agent.attach':
       return attachState();
+    case 'netcap.listHosts':
+      return { hosts: await loadNetcapHosts() };
+    case 'netcap.setHost': {
+      const normalized = normalizeNetcapHost(req.host);
+      const current = await loadNetcapHosts();
+      if (!normalized) return { hosts: current, host: null, enabled: false };
+      const next = toggleNetcapHost(current, normalized, req.enabled);
+      await chrome.storage.local.set({ [NETCAP_HOSTS_KEY]: next });
+      await syncNetcapScripts(next);
+      return { hosts: next, host: normalized, enabled: next.includes(normalized) };
+    }
     case 'chats.delete':
       // Before the delete, not after: forgetDetached drops the kept transcript for this chat so
       // the detached writer cannot flush it back over the keys deleteChat is about to remove.
@@ -3003,42 +3073,39 @@ function envForTab(tabId: number): AgentEnv {
     takeLateErrors: () => takeLateErrors(tabId),
     wait: (spec, signal) => waitInTab(tabId, spec, signal),
     async listNetworkRequests(opts) {
+      const tab = await chrome.tabs.get(tabId).catch(() => null);
+      const url = tab?.url ?? '';
+      const host = normalizeNetcapHost(url) ?? undefined;
+      const hosts = await loadNetcapHosts();
+      if (!host || !isNetcapHostEnabled(hosts, url)) {
+        return { active: false, enabled: false, host, startedAt: 0, totalCaptured: 0, shown: 0, requests: [] };
+      }
       try {
-        const res = await chrome.scripting.executeScript({
-          target: { tabId },
-          world: 'MAIN',
-          args: [NETCAP_SYMBOL_KEY, opts],
-          func: (symKey: string, o: NetcapListOptions): NetcapListResult => {
-            const store = (globalThis as unknown as Record<symbol, NetcapStore | undefined>)[Symbol.for(symKey)];
-            if (!store) return { active: false, startedAt: 0, totalCaptured: 0, shown: 0, requests: [] };
-            return store.list(o);
-          },
-        });
-        return (res[0]?.result as NetcapListResult | undefined) ?? { active: false, startedAt: 0, totalCaptured: 0, shown: 0, requests: [] };
+        const res = (await chrome.tabs.sendMessage(tabId, { type: 'netcap.list', opts })) as NetcapListResult | undefined;
+        if (res && typeof res === 'object' && res.active) {
+          return { ...res, enabled: true, host };
+        }
+        return { active: false, enabled: true, host, startedAt: 0, totalCaptured: 0, shown: 0, requests: [] };
       } catch {
-        return { active: false, startedAt: 0, totalCaptured: 0, shown: 0, requests: [] };
+        return { active: false, enabled: true, host, startedAt: 0, totalCaptured: 0, shown: 0, requests: [] };
       }
     },
     async getNetworkResponse(opts) {
+      const tab = await chrome.tabs.get(tabId).catch(() => null);
+      const url = tab?.url ?? '';
+      const host = normalizeNetcapHost(url);
+      const hosts = await loadNetcapHosts();
+      if (!host || !isNetcapHostEnabled(hosts, url)) {
+        return {
+          ok: false,
+          error: `Network capture is off for ${host ?? 'this site'}. Ask the user to enable "Network capture" in the side panel "…" menu and reload the tab.`,
+        };
+      }
       try {
-        const res = await chrome.scripting.executeScript({
-          target: { tabId },
-          world: 'MAIN',
-          args: [NETCAP_SYMBOL_KEY, opts],
-          func: (symKey: string, o: NetcapReadOptions): NetcapReadResult => {
-            const store = (globalThis as unknown as Record<symbol, NetcapStore | undefined>)[Symbol.for(symKey)];
-            if (!store) {
-              return {
-                ok: false,
-                error: 'Network capture is not active on this page yet. Reload the tab to capture responses from document_start.',
-              };
-            }
-            return store.read(o);
-          },
-        });
-        return (res[0]?.result as NetcapReadResult | undefined) ?? { ok: false, error: 'Could not read network response from the tab.' };
-      } catch (e) {
-        return { ok: false, error: e instanceof Error ? e.message : String(e) };
+        const res = (await chrome.tabs.sendMessage(tabId, { type: 'netcap.read', opts })) as NetcapReadResult | undefined;
+        return res ?? { ok: false, error: 'Network capture is not active on this tab yet. Reload the tab to capture responses from document_start.' };
+      } catch {
+        return { ok: false, error: 'Network capture is not active on this tab yet. Reload the tab to capture responses from document_start.' };
       }
     },
     async screenshot() {

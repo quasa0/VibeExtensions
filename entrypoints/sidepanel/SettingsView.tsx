@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { SUBSCRIPTIONS_OFF } from '@/lib/buildflags';
+import { NETCAP_HOSTS_KEY, normalizeNetcapHosts } from '@/lib/netcap';
+import { rpc } from '@/lib/rpc';
 import { commitContextBudget, loadSettings, MIN_CONTEXT_BUDGET, savePrefs } from '@/lib/settings';
 import { resolveScope } from '@/lib/sidepanel';
 import { applyTheme } from '@/lib/theme';
@@ -36,9 +38,20 @@ export function SettingsView({ onReviewNotice }: { onReviewNotice?: () => void }
    * applied to a half-typed number — the whole of the user's third report.
    */
   const [budget, setBudget] = useState<string | null>(null);
+  const [netcapHosts, setNetcapHosts] = useState<string[]>([]);
 
   useEffect(() => {
     void loadSettings().then(setS);
+    void rpc({ type: 'netcap.listHosts' })
+      .then((r) => setNetcapHosts(r.hosts))
+      .catch(() => {});
+    const onStorage = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+      if (area === 'local' && changes[NETCAP_HOSTS_KEY]) {
+        setNetcapHosts(normalizeNetcapHosts(changes[NETCAP_HOSTS_KEY].newValue));
+      }
+    };
+    chrome.storage.onChanged.addListener(onStorage);
+    return () => chrome.storage.onChanged.removeListener(onStorage);
   }, []);
 
   // Autosave: every change is persisted after a short pause, so nothing depends on a Save button.
@@ -213,6 +226,36 @@ export function SettingsView({ onReviewNotice }: { onReviewNotice?: () => void }
         </select>
         <span>Follows your system appearance by default. Also switchable from the header menu.</span>
       </label>
+
+      <div className="field" data-testid="settings-netcap">
+        Network capture sites
+        {netcapHosts.length === 0 ? (
+          <span className="muted">None enabled.</span>
+        ) : (
+          <div className="netcap-sites">
+            {netcapHosts.map((h) => (
+              <div key={h} className="netcap-site-row">
+                <span className="mono">{h}</span>
+                <button
+                  type="button"
+                  className="btn ghost"
+                  onClick={() => {
+                    void rpc({ type: 'netcap.setHost', host: h, enabled: false })
+                      .then((r) => setNetcapHosts(r.hosts))
+                      .catch(() => {});
+                  }}
+                >
+                  Remove
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+        <span>
+          Off everywhere by default. Enable per website from the chat “…” menu so the assistant can inspect
+          fetch/XHR responses after reloading that tab.
+        </span>
+      </div>
 
       <div className="row" style={{ marginTop: 'var(--sp-4)' }}>
         <span className="dot" aria-hidden="true" style={saved ? undefined : { background: 'var(--warn)', boxShadow: 'none' }} />

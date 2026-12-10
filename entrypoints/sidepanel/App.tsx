@@ -3,10 +3,11 @@ import { hostFromUrl } from '@/lib/chats';
 import { tabletPopupSize } from '@/lib/compactshell';
 import { hasConsented } from '@/lib/consent';
 import { keyboardInset, popupLayout, targetChip } from '@/lib/mobile';
+import { isNetcapHostEnabled, NETCAP_HOSTS_KEY, normalizeNetcapHost, normalizeNetcapHosts } from '@/lib/netcap';
 import { rpc } from '@/lib/rpc';
 import { Chat } from './Chat';
 import { HeaderMenu } from './components/HeaderMenu';
-import { BackIcon, DashboardIcon, MenuIcon, ModsIcon, SettingsIcon } from './components/icons';
+import { BackIcon, DashboardIcon, MenuIcon, ModsIcon, NetworkIcon, SettingsIcon } from './components/icons';
 import { Sheet, SheetRow } from './components/Sheet';
 import { ThemeToggle } from './components/ThemeToggle';
 import { Consent } from './Consent';
@@ -88,6 +89,21 @@ export function App({ surface = 'panel' }: AppProps = {}) {
   const [consented, setConsented] = useState<boolean | null>(null);
   /** Set when Settings asks to show the notice again, for someone who has already accepted it. */
   const [reviewing, setReviewing] = useState(false);
+  /** Hosts with per-site network capture enabled (off everywhere by default). */
+  const [netcapHosts, setNetcapHosts] = useState<string[]>([]);
+
+  useEffect(() => {
+    void rpc({ type: 'netcap.listHosts' })
+      .then((r) => setNetcapHosts(r.hosts))
+      .catch(() => {});
+    const onStorage = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+      if (area === 'local' && changes[NETCAP_HOSTS_KEY]) {
+        setNetcapHosts(normalizeNetcapHosts(changes[NETCAP_HOSTS_KEY].newValue));
+      }
+    };
+    chrome.storage.onChanged.addListener(onStorage);
+    return () => chrome.storage.onChanged.removeListener(onStorage);
+  }, []);
   /** Mods with a newer version waiting for review: the badge on Mods. Nothing installs by itself. */
   const { count: updateCount } = useUpdates();
   const pointer = usePointerEnvironment();
@@ -435,6 +451,34 @@ export function App({ surface = 'panel' }: AppProps = {}) {
                   <span className="status-host">{host}</span>
                 </div>
               )}
+              {(() => {
+                const netHost = normalizeNetcapHost(pageUrl || host);
+                if (!netHost) return null;
+                const enabled = isNetcapHostEnabled(netcapHosts, netHost);
+                return (
+                  <button
+                    type="button"
+                    className="menu-row"
+                    data-action="netcap-toggle"
+                    data-testid="netcap-toggle"
+                    aria-pressed={enabled}
+                    title={
+                      enabled
+                        ? `Network capture is on for ${netHost}. Click to turn off.`
+                        : `Enable fetch/XHR network inspection for ${netHost} (reload tab after enabling).`
+                    }
+                    onClick={() => {
+                      void rpc({ type: 'netcap.setHost', host: netHost, enabled: !enabled })
+                        .then((r) => setNetcapHosts(r.hosts))
+                        .catch(() => {});
+                    }}
+                  >
+                    <NetworkIcon />
+                    <span className="grow">Network capture</span>
+                    <span className={enabled ? 'menu-state on' : 'menu-state'}>{enabled ? 'On' : 'Off'}</span>
+                  </button>
+                );
+              })()}
               <div ref={setMenuSlot} />
               <button
                 type="button"
