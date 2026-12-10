@@ -83,3 +83,14 @@ Runtime assumptions and blockers
 - **Rebrand:** Updated extension manifest (`lib/manifest.ts`), HTML titles, Dashboard/Install/Consent/Settings/Share/Banner copy, and `package.json` to **VibeExtensions**. Kept internal storage keys, message protocol prefixes, and build flags intact so existing user data and mods are preserved. Removed `text-transform: lowercase` on wordmarks and modernized `lib/pageui.ts` floating install banner & share hints to monochrome.
 - **Screenshots & Docs:** Regenerated all desktop screenshots (`01`–`17`, dark and light) and rewrote `README.md` and `docs/screenshots.md` for `quasa0/VibeExtensions`.
 - **Checks:** `npm run typecheck` clean, `npm test` 1,322/1,322 pass, all screenshot & end-to-end flows (`dashboard`, `artifact`, `share`, `banner`, `updates`) pass, `npm run build` clean (1.39 MB).
+
+
+## 2026-12-10 — Chrome puzzle + 2-star logo, ChatGPT 0.175.0 model list, and default-on network inspection
+
+- **Logo:** Replaced corner-bracket logo with a standalone cobalt-indigo Chrome Extensions puzzle piece with two golden 4-point sparkles inside (`docs/logo.svg`, `docs/logo.png`, `public/icon/{16,32,48,96,128,256,512}.png`).
+- **ChatGPT subscription model list:** Bumped `CHATGPT_CLIENT_VERSION` in `lib/modellist.ts` from `0.155.1` to `0.175.0` (matching current `openai/codex` `rust-v0.175.0`) and refreshed `FALLBACK_MODELS.chatgpt` so newer models (`gpt-6.2-sol`, `gpt-6.2-astra`, `gpt-6.1-terra`, `gpt-6.1-sol`) are no longer filtered out by `minimal_client_version`.
+- **Default-on current-tab network & page-world inspection:**
+  - Added `lib/netcap.ts` + `entrypoints/netcap.content.ts` (`world: 'MAIN'`, `runAt: 'document_start'`) to buffer recent `fetch`/`XHR` text/JSON responses in-page on the current tab (skipping binary/media, redacting cookies/auth/tokens/keys, never sending bodies until requested).
+  - Added `list_network_requests`, `get_network_response` (paginated + substring snippet search), and `run_script(world?: 'isolated' | 'main')` in `lib/agent/tools.ts`, `lib/agent/loop.ts`, `lib/agent/prompt.ts`, `lib/transcript.ts`, and `entrypoints/background.ts`.
+  - Updated `SYSTEM_PROMPT` to clearly distinguish inspection-only capabilities from what saved isolated-world userscripts can read on every visit.
+- **Checks:** `npm run typecheck` clean, `npm test` 1,328/1,328 pass (including 6 new `test/netcap.test.ts` tests), real Chromium end-to-end `netcap` capture & redaction test passed, `npm run build` clean (1.41 MB).

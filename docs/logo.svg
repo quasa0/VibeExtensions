@@ -1,9 +1,18 @@
 <svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <circle cx="256" cy="256" r="256" fill="#FFFFFF" />
-  <path d="M 78 154 V 114 A 36 36 0 0 1 114 78 H 154" stroke="#000000" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" />
-  <path d="M 358 78 H 398 A 36 36 0 0 1 434 114 V 154" stroke="#000000" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" />
-  <path d="M 78 358 V 398 A 36 36 0 0 0 114 434 H 154" stroke="#000000" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" />
-  <path d="M 358 434 H 398 A 36 36 0 0 0 434 398 V 358" stroke="#000000" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" />
-  <path d="M 170 190 H 196 C 205 190 209 184 204 176 A 34 34 0 1 1 256 176 C 251 184 255 190 264 190 H 290 A 34 34 0 0 1 324 224 V 250 C 324 259 330 263 338 258 A 34 34 0 1 1 338 310 C 330 305 324 309 324 318 V 344 A 34 34 0 0 1 290 378 H 170 A 34 34 0 0 1 136 344 V 224 A 34 34 0 0 1 170 190 Z" fill="#000000" />
-  <path d="M 230 222 C 237 262 252 277 292 284 C 252 291 237 306 230 346 C 223 306 208 291 168 284 C 208 277 223 262 230 222 Z" fill="#FFFFFF" />
+  <defs>
+    <linearGradient id="puzzleFill" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#3B82F6" />
+      <stop offset="100%" stop-color="#4F46E5" />
+    </linearGradient>
+    <linearGradient id="sparkGold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FEF08A" />
+      <stop offset="45%" stop-color="#FACC15" />
+      <stop offset="100%" stop-color="#F59E0B" />
+    </linearGradient>
+  </defs>
+  <g transform="translate(-19 3) scale(22)">
+    <path d="M20.5 11H19V7c0-1.1-.9-2-2-2h-4V3.5C13 2.12 11.88 1 10.5 1S8 2.12 8 3.5V5H4c-1.1 0-1.99.9-1.99 2v3.8H3.5c1.49 0 2.7 1.21 2.7 2.7s-1.21 2.7-2.7 2.7H2V20c0 1.1.9 2 2 2h3.8v-1.5c0-1.49 1.21-2.7 2.7-2.7 1.49 0 2.7 1.21 2.7 2.7V22H17c1.1 0 2-.9 2-2v-4h1.5c1.38 0 2.5-1.12 2.5-2.5S21.88 11 20.5 11z" fill="url(#puzzleFill)" />
+    <path d="M 10.7 8.4 C 11.15 11.0 12.1 11.95 14.7 12.4 C 12.1 12.85 11.15 13.8 10.7 16.4 C 10.25 13.8 9.3 12.85 6.7 12.4 C 9.3 11.95 10.25 11.0 10.7 8.4 Z" fill="url(#sparkGold)" />
+    <path d="M 15.6 6.7 C 15.85 8.15 16.35 8.65 17.8 8.9 C 16.35 9.15 15.85 9.65 15.6 11.1 C 15.35 9.65 14.85 9.15 13.4 8.9 C 14.85 8.65 15.35 8.15 15.6 6.7 Z" fill="url(#sparkGold)" />
+  </g>
 </svg>

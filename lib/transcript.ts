@@ -224,6 +224,8 @@ const TOOL_VERBS: Record<string, [done: string, running: string]> = {
   get_page: ['Read page', 'Reading page'],
   find_elements: ['Found elements', 'Finding elements'],
   get_styles: ['Checked styles', 'Checking styles'],
+  list_network_requests: ['Listed network requests', 'Listing network requests'],
+  get_network_response: ['Read network response', 'Reading network response'],
   run_script: ['Ran script', 'Running script'],
   test_mod: ['Tested mod', 'Testing mod'],
   wait_for: ['Waited for', 'Waiting for'],
@@ -247,6 +249,13 @@ export function humanToolRow(
   if (name === 'wait_for') {
     const parsed = parseWaitInput(input);
     return parsed.ok ? { verb, detail: waitConditionLabel(parsed.spec.condition), monoDetail: true } : { verb };
+  }
+  if (name === 'list_network_requests' && typeof input.filter === 'string' && input.filter.trim()) {
+    return { verb, detail: input.filter.trim(), monoDetail: true };
+  }
+  if (name === 'get_network_response' && input.id != null) {
+    const search = typeof input.search === 'string' && input.search.trim() ? ` · "${input.search.trim()}"` : '';
+    return { verb, detail: `#${input.id}${search}`, monoDetail: true };
   }
   if (typeof input.description === 'string' && input.description.trim()) {
     return { verb, detail: input.description.trim(), monoDetail: false };

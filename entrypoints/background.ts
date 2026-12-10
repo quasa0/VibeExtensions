@@ -35,6 +35,14 @@ import { buildTitleInput, completedTurns, sanitizeTitle, titleDecision, TITLE_SY
 import { createProvider } from '@/lib/providers';
 import { VISION_FALLBACK_PANEL_NOTE, createVisionMemory, resolveImagesSetting, visionKeyFor } from '@/lib/providers/vision';
 import { MAX_EDGE, SCREENSHOT_CAPTURE_FORMAT, SCREENSHOT_QUALITY, fitWithin, parseDataUrl } from '@/lib/images';
+import {
+  NETCAP_SYMBOL_KEY,
+  type NetcapListOptions,
+  type NetcapListResult,
+  type NetcapReadOptions,
+  type NetcapReadResult,
+  type NetcapStore,
+} from '@/lib/netcap';
 import { SAFARI_BUILD, SUBSCRIPTIONS_OFF, isSubscriptionProvider, unavailableProviderMessage } from '@/lib/buildflags';
 import { listFailureMessage, listWithFallback, modelsRequest, parseModelIds, type ModelListResult, type ModelListTarget } from '@/lib/modellist';
 import type { OAuthKind } from '@/lib/oauth';
@@ -2991,9 +2999,48 @@ async function shrinkCapture(dataUrl: string): Promise<{ mediaType: 'image/jpeg'
 function envForTab(tabId: number): AgentEnv {
   return {
     sendToContent: (req) => sendToContent(tabId, req as ContentRequest),
-    runScript: (code) => executeInTab(tabId, code),
+    runScript: (code, opts) => executeInTab(tabId, code, { world: opts?.world === 'main' ? 'MAIN' : 'USER_SCRIPT' }),
     takeLateErrors: () => takeLateErrors(tabId),
     wait: (spec, signal) => waitInTab(tabId, spec, signal),
+    async listNetworkRequests(opts) {
+      try {
+        const res = await chrome.scripting.executeScript({
+          target: { tabId },
+          world: 'MAIN',
+          args: [NETCAP_SYMBOL_KEY, opts],
+          func: (symKey: string, o: NetcapListOptions): NetcapListResult => {
+            const store = (globalThis as unknown as Record<symbol, NetcapStore | undefined>)[Symbol.for(symKey)];
+            if (!store) return { active: false, startedAt: 0, totalCaptured: 0, shown: 0, requests: [] };
+            return store.list(o);
+          },
+        });
+        return (res[0]?.result as NetcapListResult | undefined) ?? { active: false, startedAt: 0, totalCaptured: 0, shown: 0, requests: [] };
+      } catch {
+        return { active: false, startedAt: 0, totalCaptured: 0, shown: 0, requests: [] };
+      }
+    },
+    async getNetworkResponse(opts) {
+      try {
+        const res = await chrome.scripting.executeScript({
+          target: { tabId },
+          world: 'MAIN',
+          args: [NETCAP_SYMBOL_KEY, opts],
+          func: (symKey: string, o: NetcapReadOptions): NetcapReadResult => {
+            const store = (globalThis as unknown as Record<symbol, NetcapStore | undefined>)[Symbol.for(symKey)];
+            if (!store) {
+              return {
+                ok: false,
+                error: 'Network capture is not active on this page yet. Reload the tab to capture responses from document_start.',
+              };
+            }
+            return store.read(o);
+          },
+        });
+        return (res[0]?.result as NetcapReadResult | undefined) ?? { ok: false, error: 'Could not read network response from the tab.' };
+      } catch (e) {
+        return { ok: false, error: e instanceof Error ? e.message : String(e) };
+      }
+    },
     async screenshot() {
       const tab = await chrome.tabs.get(tabId);
       const dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: SCREENSHOT_CAPTURE_FORMAT });

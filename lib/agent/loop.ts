@@ -2,6 +2,14 @@
 // runs this file through node --experimental-strip-types (test/loop.test.ts drives the whole loop
 // against a fake provider), and node's ESM resolver does not guess extensions or directory indexes.
 import { imageNote } from '../images.ts';
+import {
+  formatNetworkList,
+  formatNetworkResponse,
+  type NetcapListOptions,
+  type NetcapListResult,
+  type NetcapReadOptions,
+  type NetcapReadResult,
+} from '../netcap.ts';
 import { createProvider } from '../providers/index.ts';
 import { ATTACHMENT_DROPPED_PANEL_NOTE } from '../providers/vision.ts';
 import type { Provider } from '../providers/types';
@@ -61,9 +69,12 @@ export function emptyReplyMessage(stopReason: string): string {
 /** Everything a tool needs from the browser. Implemented in the background worker. */
 export interface AgentEnv {
   sendToContent<T = unknown>(req: unknown): Promise<T>;
-  runScript(code: string): Promise<RunResult>;
+  runScript(code: string, opts?: { world?: 'isolated' | 'main' }): Promise<RunResult>;
   screenshot(): Promise<{ mediaType: 'image/jpeg' | 'image/png'; data: string }>;
   pageInfo(): Promise<{ url: string; title: string }>;
+  /** Current-tab network response inspection (list + paginated/searched read). Optional in unit tests. */
+  listNetworkRequests?(opts: NetcapListOptions): Promise<NetcapListResult>;
+  getNetworkResponse?(opts: NetcapReadOptions): Promise<NetcapReadResult>;
   /**
    * Wait until a condition holds (lib/agent/wait.ts). DOM conditions go to the content script,
    * url/load to chrome.tabs.onUpdated, `ms` to a timer — which one is the background's business,
@@ -817,8 +828,31 @@ async function executeTool(
         });
         return text(r.text);
       }
+      case 'list_network_requests': {
+        if (!env.listNetworkRequests) return err('Network request inspection is not available in this session.');
+        const res = await env.listNetworkRequests({
+          filter: typeof input.filter === 'string' ? input.filter : undefined,
+          method: typeof input.method === 'string' ? input.method : undefined,
+          status: typeof input.status === 'number' ? input.status : undefined,
+          limit: typeof input.limit === 'number' ? input.limit : undefined,
+        });
+        return text(formatNetworkList(res));
+      }
+      case 'get_network_response': {
+        if (!env.getNetworkResponse) return err('Network response inspection is not available in this session.');
+        const id = Number(input.id);
+        if (!Number.isInteger(id) || id <= 0) return err('id is required: pass a positive request id from list_network_requests.');
+        const res = await env.getNetworkResponse({
+          id,
+          offset: typeof input.offset === 'number' ? input.offset : undefined,
+          maxChars: typeof input.max_chars === 'number' ? input.max_chars : undefined,
+          search: typeof input.search === 'string' ? input.search : undefined,
+        });
+        return res.ok ? text(formatNetworkResponse(res)) : err(res.error);
+      }
       case 'run_script': {
         if (typeof input.code !== 'string') return err('code is required');
+        const world = input.world === 'main' ? 'main' : 'isolated';
         // then_wait is parsed BEFORE the code runs: a malformed condition should cost nothing and
         // change nothing, rather than mutate the page and then report an input error.
         let thenWait: WaitSpec | null = null;
@@ -827,11 +861,10 @@ async function executeTool(
           if (!parsed.ok) return err(`then_wait: ${parsed.error}`);
           thenWait = parsed.spec;
         }
-        const r = await env.runScript(input.code);
+        const r = await env.runScript(input.code, { world });
         const rendered = renderRunResult(r);
-        // Only a run that actually completed counts as having tested the script. A navigation, a
-        // timeout or a throw proves nothing, so propose_mod will still ask for a real test.
-        if (r.outcome.kind === 'ok') ctx.testedSinceProposal = true;
+        // Only an isolated-world run that actually completed counts as having tested a saved mod.
+        if (r.outcome.kind === 'ok' && world === 'isolated') ctx.testedSinceProposal = true;
         if (!thenWait) return rendered.isError ? err(rendered.text) : text(rendered.text);
 
         // The composition case. A script that navigates loses its result (renderRunResult says so,

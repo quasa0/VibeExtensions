@@ -3,6 +3,7 @@ import type { ToolDef } from '../types';
 // under node --experimental-strip-types, whose resolver does not guess extensions. tsconfig sets
 // allowImportingTsExtensions, so tsc and vite take it as written.
 import { MAX_QUIET_MS, MAX_SLEEP_MS, MAX_TIMEOUT_MS, MIN_QUIET_MS } from './wait.ts';
+import { NETCAP_DEFAULT_READ_CHARS, NETCAP_MAX_READ_CHARS } from '../netcap.ts';
 
 /**
  * The condition half of wait_for, shared verbatim with run_script's `then_wait` so the model
@@ -107,14 +108,56 @@ export const TOOLS: ToolDef[] = [
     },
   },
   {
+    name: 'list_network_requests',
+    description:
+      'List recent fetch and XMLHttpRequest responses captured automatically on the current tab (from document_start). Shows id, status, method, URL, content type, captured size, and duration; never returns bodies automatically. Use filter (e.g. "/youtubei/v1/browse", "graphql", "json") to narrow results, then call get_network_response with an id. Inspection-only: a saved isolated-world mod cannot read past network responses.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        filter: { type: 'string', description: 'Optional case-insensitive substring matched against URL or content-type.' },
+        method: { type: 'string', description: 'Optional HTTP method filter, e.g. "GET" or "POST".' },
+        status: { type: 'integer', description: 'Optional HTTP status code filter, e.g. 200.' },
+        limit: { type: 'integer', description: 'Max requests to return (newest first). Default 40, max 100.' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'get_network_response',
+    description:
+      'Read the captured response body (JSON/text) and redacted headers for one request id from list_network_requests. Supports pagination via offset/max_chars, or fast substring snippet search via search (recommended for large JSON payloads like YouTube browse responses). Sensitive headers (cookies, auth tokens, keys) are redacted. Inspection-only: clearly distinguish data found here from what a saved isolated-world userscript can read on every visit.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'integer', description: 'Request id from list_network_requests.' },
+        offset: { type: 'integer', description: 'Character offset to start reading from. Default 0.' },
+        max_chars: {
+          type: 'integer',
+          description: `Max characters to return. Default ${NETCAP_DEFAULT_READ_CHARS}, max ${NETCAP_MAX_READ_CHARS}.`,
+        },
+        search: {
+          type: 'string',
+          description: 'Optional case-insensitive substring to locate inside the body; returns matching snippets with surrounding context and their offsets.',
+        },
+      },
+      required: ['id'],
+      additionalProperties: false,
+    },
+  },
+  {
     name: 'run_script',
     description:
-      'Run JavaScript once on the current page, right now, in the same isolated world a saved mod would use. Returns the value of the last expression (or of an explicit return, or the resolved value of a promise), a count of what the DOM did while it ran, console output, and any thrown error. Code whose last statement is a bare expression returns that expression; code that only mutates the page reports "Completed. No return value." with the DOM counts, which is a successful run, not a failure. Use it to explore, try an idea, or do a one-off task; test a finished mod with test_mod. Code may use await at top level.',
+      'Run JavaScript once on the current page, right now. Defaults to world: "isolated" (the same isolated world a saved mod uses). Pass world: "main" ONLY for inspection of page-owned JavaScript globals or component properties (such as window.ytInitialData or custom element .data) — clearly distinguish page-world inspection data from what a saved isolated-world mod can access. Returns the value of the last expression (or explicit return / resolved promise), DOM counts, console output, and any thrown error. Code may use await at top level.',
     inputSchema: {
       type: 'object',
       properties: {
         code: { type: 'string' },
         description: { type: 'string', description: 'One line saying what this run does, shown to the user.' },
+        world: {
+          type: 'string',
+          enum: ['isolated', 'main'],
+          description: 'Execution world. Default "isolated" (matches a normal saved mod). Use "main" to inspect page-owned JS globals/state.',
+        },
         then_wait: {
           type: 'object',
           description:

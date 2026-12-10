@@ -38,7 +38,7 @@ export const ACT_TOOLS = new Set(['run_script', 'test_mod', 'propose_mod']);
  * of get_page calls that had earned a nudge. It is idempotent and bounded by the mods on the page,
  * so there is nothing here to overuse.
  */
-export const NEUTRAL_TOOLS = new Set(['wait_for', 'open_mod']);
+export const NEUTRAL_TOOLS = new Set(['wait_for', 'open_mod', 'list_network_requests', 'get_network_response']);
 
 /** More than this many whole page reads with nothing acted on earns a nudge. */
 export const READ_BUDGET = 3;

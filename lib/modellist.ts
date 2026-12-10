@@ -40,7 +40,7 @@ import type { ProviderKind } from './types';
  * value hides new models rather than failing. Keep it at a current `rust-v*` release of openai/codex
  * whenever the fallback list below is refreshed.
  */
-export const CHATGPT_CLIENT_VERSION = '0.155.1';
+export const CHATGPT_CLIENT_VERSION = '0.175.0';
 
 /** What a listing is made against. `baseUrl` may be empty: each kind has a default. */
 export interface ModelListTarget {
@@ -205,7 +205,19 @@ export const FALLBACK_MODELS: Readonly<Record<'chatgpt' | 'xai', readonly string
   ? // A store build has no subscription providers to list for, so it carries no list either.
     { chatgpt: [], xai: [] }
   : {
-      chatgpt: ['gpt-6-astra', 'gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-5.6-luna', 'gpt-5.5'],
+      chatgpt: [
+        'gpt-6.2-sol',
+        'gpt-6.2-astra',
+        'gpt-6.1-terra',
+        'gpt-6.1-sol',
+        'gpt-6-astra',
+        'gpt-6-sol',
+        'gpt-6-luna',
+        'gpt-5.6-sol',
+        'gpt-5.6-terra',
+        'gpt-5.6-luna',
+        'gpt-5.5',
+      ],
       xai: ['grok-4.6', 'grok-4', 'grok-code-fast-1'],
     };
 
