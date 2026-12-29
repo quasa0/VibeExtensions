@@ -193,8 +193,39 @@ test('a handoff dated in the future (a clock jump) is treated as stale, not as v
   assert.equal(r.clearHandoff, true);
 });
 
-test('a panel with no host ignores any handoff', () => {
+test('a panel with no host ignores a host-scoped handoff', () => {
   assert.deepEqual(resolveHandoff(handoff(), '', [], null, NOW), { chat: null, clearHandoff: false });
+});
+
+test('an anyHost handoff opens a chat even when the active tab is on another site', () => {
+  const chats = [chat({ id: 'wanted', host: 'instagram.com', updatedAt: 100 }), chat({ id: 'here', host: 'x.com', updatedAt: 900 })];
+  const r = resolveHandoff(handoff({ host: 'instagram.com', anyHost: true }), 'x.com', chats, chats[1]!, NOW + 500);
+  assert.equal(r.chat?.id, 'wanted');
+  assert.equal(r.clearHandoff, true);
+});
+
+test('an anyHost handoff opens a chat even on a non-web tab with no host', () => {
+  const chats = [chat({ id: 'wanted', host: 'instagram.com', updatedAt: 100 })];
+  const r = resolveHandoff(handoff({ host: 'instagram.com', anyHost: true }), '', chats, null, NOW + 500);
+  assert.equal(r.chat?.id, 'wanted');
+  assert.equal(r.clearHandoff, true);
+});
+
+test('an anyHost handoff still honours TTL, skew and deleted-chat fallback', () => {
+  const fallback = chat({ id: 'here', host: 'x.com', updatedAt: 900 });
+  const chats = [chat({ id: 'wanted', host: 'instagram.com', updatedAt: 100 }), fallback];
+  assert.deepEqual(resolveHandoff(handoff({ host: 'instagram.com', anyHost: true }), 'x.com', chats, fallback, NOW + HANDOFF_TTL_MS), {
+    chat: fallback,
+    clearHandoff: true,
+  });
+  assert.deepEqual(resolveHandoff(handoff({ host: 'instagram.com', anyHost: true, at: NOW + HANDOFF_SKEW_MS + 1 }), 'x.com', chats, fallback, NOW), {
+    chat: fallback,
+    clearHandoff: true,
+  });
+  assert.deepEqual(resolveHandoff(handoff({ chatId: 'deleted', host: 'instagram.com', anyHost: true }), 'x.com', chats, fallback, NOW), {
+    chat: fallback,
+    clearHandoff: true,
+  });
 });
 
 // ---------------------------------------------------------------------------

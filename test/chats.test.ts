@@ -588,3 +588,19 @@ test('an unknown Thinking level on a stored chat is simply carried, not crashed 
     assert.equal((await getChat('x'))?.thinking, 'xhigh');
   });
 });
+
+test('touchChat keeps a chat’s url when edited from a different host', async () => {
+  await withStorage(
+    { chats: [{ id: 'insta', host: 'instagram.com', title: 'Purpose Pause', url: 'https://instagram.com/reels', createdAt: 1, updatedAt: 1 }] },
+    async () => {
+      // Editing an instagram.com mod while sitting on x.com must not overwrite where the dashboard reopens it.
+      await touchChat('insta', { url: 'https://x.com/home', turns: 2 });
+      assert.equal((await getChat('insta'))?.url, 'https://instagram.com/reels');
+      assert.equal((await getChat('insta'))?.turns, 2);
+
+      // Using it back on instagram.com still updates the URL as usual.
+      await touchChat('insta', { url: 'https://www.instagram.com/explore' });
+      assert.equal((await getChat('insta'))?.url, 'https://www.instagram.com/explore');
+    },
+  );
+});

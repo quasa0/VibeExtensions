@@ -293,6 +293,15 @@ test('an imported draft quotes its metadata block and forbids writing one', () =
   assert.ok(block.includes('@require     https://cdn.example.org/lib.js'), 'the model must be shown the block it must not drop');
 });
 
+test('draftBlock notes off-page editing only when onPage is explicitly false', () => {
+  const linked = fromMod('chat-1', written());
+  assert.doesNotMatch(draftBlock(linked), /does not match this mod/);
+  assert.doesNotMatch(draftBlock(linked, { onPage: true }), /does not match this mod/);
+  const offPage = draftBlock(linked, { onPage: false });
+  assert.match(offPage, /does not match this mod/);
+  assert.match(offPage, /untested_reason/);
+});
+
 // ---------------------------------------------------------------------------
 // modsForUrl / modsBlock: what the model is told runs here
 // ---------------------------------------------------------------------------

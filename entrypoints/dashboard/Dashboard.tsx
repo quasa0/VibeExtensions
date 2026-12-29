@@ -121,9 +121,9 @@ export function Dashboard() {
       void (async () => {
         try {
           const r = await rpc({ type: 'mods.edit', modId: mod.id, host: '' });
-          const handoff: ChatHandoff = { chatId: r.chatId, host: r.host, at: Date.now() };
-          await chrome.storage.session.set({ [HANDOFF_KEY]: handoff }).catch(() => {});
           const url = r.likelyUrl || (r.host ? `https://${r.host}` : '');
+          const handoff: ChatHandoff = { chatId: r.chatId, host: r.host, at: Date.now(), ...(!url ? { anyHost: true } : {}) };
+          await chrome.storage.session.set({ [HANDOFF_KEY]: handoff }).catch(() => {});
           if (url) await chrome.tabs.create({ url, active: true }).catch(() => {});
           await refresh();
         } catch (e) {

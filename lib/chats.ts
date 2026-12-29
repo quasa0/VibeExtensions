@@ -316,7 +316,11 @@ export function touchChat(id: string, patch: { title?: string; url?: string; tur
       chat.title = titleFromText(patch.title);
       chat.titleSource = 'auto-first';
     }
-    if (patch.url && /^https?:\/\//i.test(patch.url)) chat.url = patch.url;
+    // Only record the page URL when it belongs to this chat's own host (or the chat has no host
+    // yet). Editing a mod chat from another site must not overwrite where the dashboard reopens it.
+    if (patch.url && /^https?:\/\//i.test(patch.url) && (!chat.host || hostFromUrl(patch.url) === chat.host)) {
+      chat.url = patch.url;
+    }
     if (typeof patch.turns === 'number') chat.turns = patch.turns;
     return true;
   });

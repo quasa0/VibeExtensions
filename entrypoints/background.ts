@@ -911,7 +911,15 @@ async function runChat(chatId: string, tabId: number, turn: UserTurn | null): Pr
         checkpointed = true;
       },
       retry: { policy: retryPolicy },
-      draft: () => (artifact ? draftBlock(artifact) : ''),
+      draft: () => {
+        if (!artifact) return '';
+        if (!artifact.linkedModId) return draftBlock(artifact);
+        const linked = installedMods.find((m) => m.id === artifact!.linkedModId);
+        const onPage = linked
+          ? runsOnPage(linked, url)
+          : runsOnPage({ matches: artifact.matches, includeGlobs: [], excludeMatches: [], excludeGlobs: [] }, url);
+        return draftBlock(artifact, { onPage });
+      },
       // Which mods already run on the page this turn is being sent from. Read fresh each time it is
       // asked for rather than captured once: open_mod links this chat to one of them mid-turn, and
       // the queued message that follows must see "THIS CHAT IS EDITING THIS ONE" against it.
@@ -1601,6 +1609,8 @@ async function handleRpc(req: RpcRequest): Promise<unknown> {
     }
     case 'chats.list':
       return listChats(req.host);
+    case 'chats.get':
+      return getChat(req.id);
     case 'chats.listAll':
       return listChats();
     case 'chats.transcript': {
