@@ -67,6 +67,8 @@ export type RpcRequest =
   | { type: 'page.pick'; tabId: number }
   | { type: 'page.info'; tabId: number }
   | { type: 'chats.list'; host: string }
+  /** Fetch one chat's index record by id, e.g. when editing a mod chat from another site. */
+  | { type: 'chats.get'; id: string }
   /** Every chat on every host, for the dashboard. */
   | { type: 'chats.listAll' }
   /** One chat's stored panel transcript, read-only — the dashboard's preview pane. */
@@ -172,6 +174,7 @@ interface RpcResults {
   'netcap.listHosts': { hosts: string[] };
   'netcap.setHost': { hosts: string[]; host: string | null; enabled: boolean };
   'chats.list': Chat[];
+  'chats.get': Chat | null;
   'chats.listAll': Chat[];
   'chats.transcript': ChatItem[];
   'chats.create': Chat;

@@ -356,15 +356,29 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
     });
   }
 
+  /**
+   * Read the chats this view needs: every chat for `viewHost`, plus `activeId` when the user is
+   * editing a chat whose host differs from the tab in front of them (e.g. "Edit in chat" on a
+   * multi-site mod or a mod for another site, or from a chrome:// tab).
+   */
+  async function loadViewChats(viewHost: string, activeId: string | null): Promise<ChatRecord[]> {
+    const list = viewHost ? await rpc({ type: 'chats.list', host: viewHost }) : [];
+    if (activeId && !list.some((c) => c.id === activeId)) {
+      const active = await rpc({ type: 'chats.get', id: activeId }).catch(() => null);
+      if (active) return [active, ...list];
+    }
+    return list;
+  }
+
   // Pick up this site's chats and show the most recently updated live one, transcript and all. A
   // chat is only created on first send, so opening the panel on a new site does not litter storage
   // with empty chats. The list and the transcript are fetched together and committed in one go:
   // that way the panel never renders a chat id with someone else's items, and never shows the
   // empty state for a host that turns out to have a chat.
   //
-  // Unless the dashboard sent us here. Its "Open" writes a handoff to session storage and then
-  // opens the page in a tab; when the panel lands on that host it opens THAT chat instead of the
-  // most recent one, and consumes the handoff so a later mount does not reopen it again.
+  // Unless a handoff sent us here — either the dashboard's "Open" (for this host) or in-panel
+  // "Edit in chat" (for any host, even on a non-web tab). The handoff is consumed so a later mount
+  // does not reopen it again.
   useEffect(() => {
     const gen = ++genRef.current;
     const live = () => genRef.current === gen;
@@ -376,15 +390,21 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
     showChat(null, []);
     setChats([]);
     setRenaming(null);
-    if (!host) {
-      setLoaded(true);
-      return;
-    }
     void (async () => {
       try {
-        const [list, handoff] = await Promise.all([rpc({ type: 'chats.list', host }), readHandoff(), ensureAttached()]);
+        const [list, handoff] = await Promise.all([
+          host ? rpc({ type: 'chats.list', host }) : Promise.resolve([] as ChatRecord[]),
+          readHandoff(),
+          ensureAttached(),
+        ]);
         if (!live()) return;
-        const { chat: show, clearHandoff } = resolveHandoff(handoff, host, list, pickChatToShow(list));
+        let candidates = list;
+        if (handoff?.anyHost && !list.some((c) => c.id === handoff.chatId)) {
+          const extra = await rpc({ type: 'chats.get', id: handoff.chatId }).catch(() => null);
+          if (!live()) return;
+          if (extra) candidates = [extra, ...list];
+        }
+        const { chat: show, clearHandoff } = resolveHandoff(handoff, host, candidates, pickChatToShow(list));
         if (clearHandoff) void chrome.storage.session.remove(HANDOFF_KEY).catch(() => {});
         // Nothing to restore: land on an empty composer.
         if (!show) {
@@ -392,10 +412,12 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
           setLoaded(true);
           return;
         }
+        const visibleList = list.some((c) => c.id === show.id) ? list : [show, ...list];
         const stored = loadRepaired(show.id, await readItems(show.id));
         if (!live()) return;
-        setChats(list);
+        setChats(visibleList);
         showChat(show.id, stored);
+        if (handoff?.note && show.id === handoff.chatId) setArtifactNote(handoff.note);
         setLoaded(true);
         requestAnimationFrame(() => bottomRef.current?.scrollIntoView({ block: 'end' }));
       } catch {
@@ -403,6 +425,41 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
       }
     })();
   }, [host]);
+
+  // Also honour an in-place (anyHost) handoff written while Chat is already mounted — e.g. clicking
+  // "Edit in chat" in the dashboard for a mod with no specific site URL while the side panel is
+  // already open beside the dashboard tab.
+  useEffect(() => {
+    const onSession = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+      if (area !== 'session' || !(HANDOFF_KEY in changes)) return;
+      const h = changes[HANDOFF_KEY]?.newValue as Partial<ChatHandoff> | undefined;
+      if (!h?.anyHost || typeof h.chatId !== 'string' || typeof h.host !== 'string' || typeof h.at !== 'number') return;
+      const handoff: ChatHandoff = {
+        chatId: h.chatId,
+        host: h.host,
+        at: h.at,
+        anyHost: true,
+        ...(typeof h.note === 'string' && h.note ? { note: h.note } : {}),
+      };
+      void (async () => {
+        const gen = genRef.current;
+        const viewHost = hostRef.current;
+        const list = await loadViewChats(viewHost, handoff.chatId);
+        if (genRef.current !== gen) return;
+        const { chat: show, clearHandoff } = resolveHandoff(handoff, viewHost, list, null);
+        if (clearHandoff) void chrome.storage.session.remove(HANDOFF_KEY).catch(() => {});
+        if (!show) return;
+        setChats(list);
+        if (show.id !== chatIdRef.current) openChat(show.id, handoff.note);
+        else {
+          void refreshArtifact(show.id);
+          if (handoff.note) setArtifactNote(handoff.note);
+        }
+      })();
+    };
+    chrome.storage.onChanged.addListener(onSession);
+    return () => chrome.storage.onChanged.removeListener(onSession);
+  }, []);
 
   // Persist the visible chat's transcript, debounced so a streaming turn does not write on every
   // delta. The id is captured HERE, at schedule time, and the pending write is flushed before the
@@ -830,7 +887,7 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
    * pastes ordinary text.
    */
   function onPaste(e: React.ClipboardEvent) {
-    if (unsupported) return;
+    if (!canChat) return;
     const files = filesFromTransfer(e.clipboardData);
     if (files.length) {
       e.preventDefault();
@@ -850,14 +907,14 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
     if (!carriesFiles(e.dataTransfer)) return;
     e.preventDefault();
     setDragging(false);
-    if (unsupported) return;
+    if (!canChat) return;
     void attach(filesFromTransfer(e.dataTransfer));
   }
 
   function onDragOver(e: React.DragEvent) {
     if (!carriesFiles(e.dataTransfer)) return;
     e.preventDefault();
-    if (!unsupported) setDragging(true);
+    if (canChat) setDragging(true);
   }
 
   function removeRef(token: string) {
@@ -880,7 +937,7 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
     // reads as a sentence in the history rather than as an empty one.
     const typed = (resend?.text ?? text).trim();
     const t = typed || (attached.length ? emptyTextFor(attached.length) : '');
-    if (!t || tabId == null) return;
+    if (!t || (!chatId && (tabId == null || unsupportedPage))) return;
     // No usable model: the line under the box already says why and what to do. Nothing is sent, and
     // what was typed stays where it is.
     if (!modelReadyRef.current) return;
@@ -949,7 +1006,7 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
     );
     const req: AgentPortRequest = {
       type: 'send',
-      tabId,
+      tabId: tabId ?? -1,
       chatId: id,
       id: msgId,
       text: t,
@@ -969,13 +1026,14 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
     void refreshChats();
   }
 
-  /** Re-read this host's chat index into the switcher, guarded against a host switch mid-flight. */
+  /** Re-read this view's chat index into the switcher, guarded against a host switch mid-flight. */
   async function refreshChats() {
     const h = hostRef.current;
-    if (!h) return;
+    const active = chatIdRef.current;
+    if (!h && !active) return;
     const gen = genRef.current;
     try {
-      const list = await rpc({ type: 'chats.list', host: h });
+      const list = await loadViewChats(h, active);
       if (genRef.current === gen) setChats(list);
     } catch {
       /* the switcher keeps what it had */
@@ -1000,13 +1058,13 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
    */
   function resume() {
     const id = chatId;
-    if (!id || tabId == null || runningChats.has(id)) return;
+    if (!id || runningChats.has(id)) return;
     markResumable(id, null);
     setRunningChats((prev) => new Set(prev).add(id));
     const at = Date.now();
     setActivities((prev) => withActivity(prev, id, () => ({ phase: 'model', detail: 'resuming', startedAt: at, lastEventAt: at, queued: 0 })));
     titleFixRef.current = true;
-    connect().postMessage({ type: 'resume', tabId, chatId: id } satisfies AgentPortRequest);
+    connect().postMessage({ type: 'resume', tabId: tabId ?? -1, chatId: id } satisfies AgentPortRequest);
   }
 
   /**
@@ -1117,16 +1175,18 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
    * Show a stored chat: load its transcript, then commit id and items together. Generation-guarded
    * like the host effect, so a slow load cannot overwrite a chat the user has since moved on from.
    */
-  function openChat(id: string) {
+  function openChat(id: string, initialNote = '') {
     const gen = ++genRef.current;
     detach();
     setLoaded(false);
     showChat(id, []);
+    if (initialNote) setArtifactNote(initialNote);
     void readItems(id)
       .then((raw) => {
-        if (genRef.current !== gen) return;
+        if (genRef.current !== gen || chatIdRef.current !== id) return;
         const stored = loadRepaired(id, raw);
-        showChat(id, stored);
+        itemsRef.current = stored;
+        setItems(stored);
         setLoaded(true);
         requestAnimationFrame(() => bottomRef.current?.scrollIntoView({ block: 'end' }));
       })
@@ -1142,7 +1202,11 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
   function switchTo(id: string | null) {
     if (id === chatId) return;
     if (id === null) newChat();
-    else openChat(id);
+    else {
+      // Leaving a foreign-host chat drops it from this host's switcher list.
+      setChats((prev) => prev.filter((c) => c.host === host || c.id === id));
+      openChat(id);
+    }
   }
 
   /**
@@ -1154,15 +1218,23 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
     if (!host) return;
     ++genRef.current;
     detach();
+    setChats((prev) => prev.filter((c) => c.host === host));
     showChat(null, []);
     setLoaded(true);
   }
 
   /** Where to land after the current chat leaves the live list: its most recent live sibling. */
   function fallBackTo(rest: ChatRecord[]) {
-    const next = pickChatToShow(rest);
+    const local = host ? rest.filter((c) => c.host === host) : [];
+    const next = pickChatToShow(local);
     if (next) openChat(next.id);
-    else newChat();
+    else {
+      ++genRef.current;
+      detach();
+      setChats(local);
+      showChat(null, []);
+      setLoaded(true);
+    }
   }
 
   /**
@@ -1301,7 +1373,7 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
       );
       // The switcher's "Editing" label comes off the chat index, which the background has just
       // written, so the list is refetched to pick it up.
-      void rpc({ type: 'chats.list', host }).then((list) => setChats(list)).catch(() => {});
+      void loadViewChats(host, chatId).then(setChats).catch(() => {});
     } catch (e) {
       updateItems((prev) => [...prev, { kind: 'error', text: `Could not save the draft: ${e instanceof Error ? e.message : String(e)}` }]);
     } finally {
@@ -1323,7 +1395,7 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
     try {
       setArtifact(await rpc({ type: 'artifact.detach', chatId }));
       setArtifactNote(`Detached. Saving now creates a new mod; “${was}” is untouched and still installed.`);
-      void rpc({ type: 'chats.list', host }).then((list) => setChats(list)).catch(() => {});
+      void loadViewChats(host, chatId).then(setChats).catch(() => {});
     } catch (e) {
       updateItems((prev) => [...prev, { kind: 'error', text: `Could not detach the draft: ${e instanceof Error ? e.message : String(e)}` }]);
     }
@@ -1340,24 +1412,26 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
     setPickingMod(false);
     try {
       const r = await rpc({ type: 'mods.edit', modId: mod.id, host, model: selectionRef.current, ...(chatId ? { currentChatId: chatId } : {}) });
-      const list = await rpc({ type: 'chats.list', host });
+      const list = await loadViewChats(host, r.chatId);
       setChats(list);
-      if (r.chatId !== chatIdRef.current) openChat(r.chatId);
-      else setArtifact(r.artifact);
       const where = r.reused
         ? `Opened the chat that made “${r.mod.name}”.`
         : r.created
           ? `Started a new chat to edit “${r.mod.name}”. Your other draft is untouched.`
           : `Editing “${r.mod.name}”.`;
-      // A mod that does not run here is worth saying out loud: the page tools will look at THIS
-      // page, which is not where the mod does its work, and a user who does not know that reads
-      // every "I can't find that element" as the product being broken.
+      // A mod that does not run here is worth saying out loud: the user can still edit it here,
+      // and knows where to open it if they want to test live.
       const scope = r.runsHere
         ? ''
         : r.likelyUrl
-          ? ` It does not run on this page. Tools will inspect the tab you are on. It runs on ${r.likelyUrl}.`
-          : ' It does not run on this page. Tools will inspect the tab you are on.';
-      setArtifactNote(`${where}${scope}`);
+          ? ` It does not run on this page — you can still edit it here, or open ${r.likelyUrl} to test live.`
+          : ' It does not run on this page — you can still edit it here.';
+      const note = `${where}${scope}`;
+      if (r.chatId !== chatIdRef.current) openChat(r.chatId, note);
+      else {
+        setArtifact(r.artifact);
+        setArtifactNote(note);
+      }
     } catch (e) {
       updateItems((prev) => [...prev, { kind: 'error', text: `Could not open that mod: ${e instanceof Error ? e.message : String(e)}` }]);
     }
@@ -1462,7 +1536,9 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
     return map;
   }, [items]);
 
-  const unsupported = !pageUrl || /^(chrome|edge|about|chrome-extension|devtools):/.test(pageUrl);
+  const unsupportedPage = !pageUrl || /^(chrome|edge|about|chrome-extension|devtools):/.test(pageUrl);
+  /** Editing an opened chat (e.g. a mod chat) works from any tab, even a non-web browser page. */
+  const canChat = !unsupportedPage || chatId !== null;
   /**
    * The installed mods that run on the page in front of the user, for the empty state's shortcuts.
    * The same function the model's prompt block uses (lib/modmatch modsForUrl), so what the user is
@@ -1476,9 +1552,12 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
    * exists, and claiming otherwise would be the panel lying about what Save is going to do.
    */
   const editingModName = artifact?.linkedModId ? (mods.find((m) => m.id === artifact.linkedModId)?.name ?? '') : '';
-  const live = liveChats(chats);
-  const archived = archivedChats(chats);
+  const localChats = host ? chats.filter((c) => c.host === host) : [];
+  const live = liveChats(localChats);
+  const archived = archivedChats(localChats);
   const current = chatId ? chats.find((c) => c.id === chatId) : undefined;
+  /** Active chat belonging to another host (opened via "Edit in chat" or ModPicker from elsewhere). */
+  const foreignChat = current && current.host !== host ? current : null;
   const viewingArchived = !!current && isArchived(current);
   /** The visible chat's stopped-short run, if it has one and is not already going again. */
   const resumeState = chatId && !busy ? resumable.get(chatId) : undefined;
@@ -1499,7 +1578,7 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
   const resumeBlock = resumeState ? (
     <div className="resume" data-testid="resume" data-resume-state={resumeState.state}>
       <span className="resume-hint">{RESUME_HINT}</span>
-      <button className="btn primary" data-action="resume" onClick={resume} disabled={tabId == null || unsupported}>
+      <button className="btn primary" data-action="resume" onClick={resume} disabled={!canChat}>
         {RESUME_LABEL}
       </button>
     </div>
@@ -1530,8 +1609,20 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
         />
       ) : (
         <span className="chat-switcher">
-          <select value={chatId ?? ''} onChange={(e) => switchTo(e.target.value || null)} title={`Chats on ${host}`}>
-            <option value="">New chat…</option>
+          <select value={chatId ?? ''} onChange={(e) => switchTo(e.target.value || null)} title={host ? `Chats on ${host}` : current?.host ? `Chats on ${current.host}` : 'Chats'}>
+            {host && <option value="">New chat…</option>}
+            {foreignChat &&
+              (host ? (
+                <optgroup label={foreignChat.host || 'Other site'}>
+                  <option value={foreignChat.id} title={chatOptionTitle(foreignChat)}>
+                    {chatOptionLabel(foreignChat)}
+                  </option>
+                </optgroup>
+              ) : (
+                <option value={foreignChat.id} title={chatOptionTitle(foreignChat)}>
+                  {chatOptionLabel(foreignChat)}
+                </option>
+              ))}
             {live.map((c) => (
               <option key={c.id} value={c.id} title={chatOptionTitle(c)}>
                 {chatOptionLabel(c)}
@@ -1644,36 +1735,49 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
 
   return (
     <div className="chat">
-      {!compact && !unsupported && host && !shell.barSlot && (
+      {!compact && canChat && !shell.barSlot && (
         <div className="chatbar">
           {switcher}
           {renaming === null && modelPicker}
           {chatActions}
         </div>
       )}
-      {!compact && !unsupported && host && shell.barSlot &&
+      {!compact && canChat && shell.barSlot &&
         createPortal(
           <div className="chatbar">
             {switcher}
             <span className="chatbar-spacer" />
             {renaming === null && (
-              <button type="button" className="icon-btn" data-action="new" aria-label="New chat" title="New chat" onClick={newChat} disabled={!chatId && items.length === 0}>
+              <button type="button" className="icon-btn" data-action="new" aria-label="New chat" title="New chat" onClick={newChat} disabled={!host || (!chatId && items.length === 0)}>
                 <NewChatIcon />
               </button>
             )}
           </div>,
           shell.barSlot,
         )}
-      {!compact && !unsupported && host && shell.menuSlot && createPortal(<div className="chatbar">{chatActions}</div>, shell.menuSlot)}
+      {!compact && shell.menuSlot && createPortal(<div className="chatbar">{chatActions}</div>, shell.menuSlot)}
       <div className="messages" onScroll={onMessagesScroll} onDrop={onDrop} onDragOver={onDragOver} onDragLeave={() => setDragging(false)}>
         {/* Until the lookup resolves we do not know whether this host has a chat to restore, so
             neither the empty state nor a transcript is shown — the panel must not flash "describe
             how you want this page to change" over a conversation that is about to appear. */}
-        {!loaded && !unsupported && <div className="empty muted">loading…</div>}
+        {!loaded && canChat && <div className="empty muted">loading…</div>}
         {loaded && items.length === 0 && (
           <div className="empty">
-            {unsupported ? (
-              <>open a regular web page to start</>
+            {artifact ? (
+              <>
+                {(current?.host || host) && <div className="empty-host" title={current?.host || host}>{current?.host || host}</div>}
+                <div className="empty-title">What should change in “{editingModName || artifact.name}”?</div>
+                <div className="empty-hint">Describe the change you want. Saving updates the mod directly.</div>
+              </>
+            ) : unsupportedPage ? (
+              <>
+                <div>open a regular web page to start</div>
+                {mods.length > 0 && (
+                  <button type="button" className="btn" style={{ marginTop: 12 }} onClick={() => setPickingMod(true)} data-testid="unsupported-edit-mod">
+                    Edit a mod
+                  </button>
+                )}
+              </>
             ) : (
               <>
                 {host && <div className="empty-host" title={pageUrl || host}>{host}</div>}
@@ -1707,7 +1811,7 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
             do I keep adding to a mod" should be on screen before you type anything, not something
             you have to know to ask for. With nothing installed here it renders nothing at all, so
             a first-run panel is exactly as it was. */}
-        {loaded && items.length === 0 && !unsupported && modsHere.length > 0 && (
+        {loaded && items.length === 0 && !unsupportedPage && !artifact && modsHere.length > 0 && (
           <div className="empty-mods" data-testid="empty-mods">
             <div className="label">or keep building on a mod that runs here</div>
             {modsHere.map((m) => (
@@ -1931,7 +2035,7 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
           artifact={artifact}
           busy={busy}
           saving={savingArtifact}
-          canTry={tabId != null}
+          canTry={!unsupportedPage && tabId != null}
           selected={shownVersion ?? artifact.current}
           onSelect={setShownVersion}
           onTry={tryArtifact}
@@ -2059,8 +2163,8 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
               }}
               enterKeyHint="send"
               aria-label="Message"
-              placeholder={unsupported ? 'Open a web page first' : picking ? 'Tap an element on the page…' : 'What should this page do?'}
-              disabled={unsupported}
+              placeholder={!canChat ? 'Open a web page first' : picking ? 'Tap an element on the page…' : editingModName ? `How should “${editingModName}” change?` : 'What should this page do?'}
+              disabled={!canChat}
             />
             <button
               type="button"
@@ -2070,7 +2174,7 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
               aria-label={SEND_LABEL[mode]}
               title={mode !== 'stop' && !modelReady && providers.ready && !modelResolved.ok ? modelResolved.message : undefined}
               onClick={() => (mode === 'stop' ? abort() : void send())}
-              disabled={mode === 'stop' ? false : (!text.trim() && !images.length) || unsupported || !modelReady}
+              disabled={mode === 'stop' ? false : (!text.trim() && !images.length) || !canChat || !modelReady}
             >
               {mode === 'stop' ? <StopIcon /> : <SendIcon />}
             </button>
@@ -2133,8 +2237,8 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
                 }
               }}
               aria-label="Message"
-              placeholder={unsupported ? 'Open a web page first' : picking ? 'Click an element on the page…' : busy ? 'Steer the reply…' : 'What should this page do differently?'}
-              disabled={unsupported}
+              placeholder={!canChat ? 'Open a web page first' : picking ? 'Click an element on the page…' : busy ? 'Steer the reply…' : editingModName ? `How should “${editingModName}” change?` : 'What should this page do differently?'}
+              disabled={!canChat}
             />
             <div className="composer-row">
               <button
@@ -2144,7 +2248,7 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
                 data-action="attach"
                 aria-label="Attach image"
                 title={`Attach a screenshot or mockup (PNG, JPEG, WebP or GIF; up to ${MAX_IMAGES_PER_MESSAGE}). Pasting or dropping works too`}
-                disabled={unsupported || images.length >= MAX_IMAGES_PER_MESSAGE}
+                disabled={!canChat || images.length >= MAX_IMAGES_PER_MESSAGE}
                 onClick={() => fileRef.current?.click()}
               >
                 <ImageIcon />
@@ -2157,7 +2261,7 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
                 aria-label={picking ? 'Click an element on the page' : 'Point at element'}
                 aria-pressed={picking}
                 title="Click an element on the page to reference it in your message"
-                disabled={picking || unsupported || tabId == null}
+                disabled={picking || unsupportedPage || tabId == null}
                 onClick={() => void pick()}
               >
                 <CrosshairIcon />
@@ -2184,7 +2288,7 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
                       : 'Send (Enter; Shift+Enter for a new line)'
                 }
                 onClick={() => (mode === 'stop' ? abort() : void send())}
-                disabled={mode === 'stop' ? false : (!text.trim() && !images.length) || unsupported || !modelReady}
+                disabled={mode === 'stop' ? false : (!text.trim() && !images.length) || !canChat || !modelReady}
               >
                 {mode === 'stop' ? <StopIcon /> : <SendIcon />}
                 <span className="cbtn-label">{SEND_LABEL[mode]}</span>
@@ -2206,7 +2310,7 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
         </div>
       )}
       {/* ---- the compact shell: what the chat puts in the top bar, and its sheets ---- */}
-      {compact && shell.barSlot && !unsupported &&
+      {compact && shell.barSlot && canChat &&
         createPortal(
           <>
             <button
@@ -2216,13 +2320,13 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
               data-action="chat-sheet"
               aria-haspopup="dialog"
               aria-expanded={sheet === 'chat'}
-              aria-label={`${current?.title ?? 'New chat'}, on ${site.live ? site.host : site.fallback}. Chats and chat actions`}
-              title={pageUrl}
+              aria-label={`${current?.title ?? 'New chat'}, on ${foreignChat?.host || (site.live ? site.host : site.fallback)}. Chats and chat actions`}
+              title={pageUrl || foreignChat?.host || ''}
               onClick={() => sheetDo({ type: 'open', sheet: 'chat' })}
             >
               <span className="cbar-chat-site">
-                {site.live && <span className="dot" aria-hidden="true" />}
-                <span className="cbar-host">{site.live ? site.host : site.fallback}</span>
+                {site.live && !foreignChat && <span className="dot" aria-hidden="true" />}
+                <span className="cbar-host">{foreignChat?.host || (site.live ? site.host : site.fallback)}</span>
               </span>
               <span className="cbar-chat-title">
                 <span className="cbar-chat-name">{current?.title ?? 'New chat'}</span>
@@ -2302,7 +2406,13 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
                   }}
                 />
               </div>
-              {chats.length > 0 && (
+              {foreignChat && (
+                <div className="sheet-list" role="group" aria-label={`Editing on ${foreignChat.host || 'other site'}`}>
+                  <div className="sheet-label">{foreignChat.host || 'Other site'}</div>
+                  <SheetRow label={chatRowLabel(foreignChat)} value={relativeTime(foreignChat.updatedAt)} current testId="chat-row" onClick={closeSheet} />
+                </div>
+              )}
+              {localChats.length > 0 && (
                 <div className="sheet-list" role="group" aria-label={`Chats on ${host}`}>
                   <div className="sheet-label">Chats on {host}</div>
                   {live.map((c) => (
@@ -2388,7 +2498,7 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
             <SheetRow
               label={picking ? 'Tap an element on the page…' : 'Point at element'}
               action="pick"
-              disabled={picking || unsupported || tabId == null}
+              disabled={picking || unsupportedPage || tabId == null}
               title="Pick an element on the page to reference it in your message"
               onClick={() => {
                 closeSheet();
@@ -2399,7 +2509,7 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
               label="Attach image"
               value={images.length ? `${images.length} of ${MAX_IMAGES_PER_MESSAGE}` : 'PNG, JPEG, WebP, GIF'}
               action="attach"
-              disabled={unsupported || images.length >= MAX_IMAGES_PER_MESSAGE}
+              disabled={!canChat || images.length >= MAX_IMAGES_PER_MESSAGE}
               onClick={() => {
                 // The file input first: it has to be opened inside the tap that asked for it.
                 fileRef.current?.click();
@@ -2417,7 +2527,7 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
             <SheetRow
               label="New chat"
               action="new-chat"
-              disabled={unsupported || !host || (!chatId && items.length === 0)}
+              disabled={unsupportedPage || !host || (!chatId && items.length === 0)}
               onClick={() => {
                 closeSheet();
                 newChat();
@@ -2452,7 +2562,7 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
             artifact={artifact}
             busy={busy}
             saving={savingArtifact}
-            canTry={tabId != null}
+            canTry={!unsupportedPage && tabId != null}
             selected={shownVersion ?? artifact.current}
             onSelect={setShownVersion}
             onTry={tryArtifact}
@@ -2532,7 +2642,13 @@ async function readHandoff(): Promise<ChatHandoff | null> {
     const r = await chrome.storage.session.get(HANDOFF_KEY);
     const h = r[HANDOFF_KEY] as Partial<ChatHandoff> | undefined;
     return h && typeof h.chatId === 'string' && typeof h.host === 'string' && typeof h.at === 'number'
-      ? { chatId: h.chatId, host: h.host, at: h.at }
+      ? {
+          chatId: h.chatId,
+          host: h.host,
+          at: h.at,
+          ...(h.anyHost ? { anyHost: true } : {}),
+          ...(typeof h.note === 'string' && h.note ? { note: h.note } : {}),
+        }
       : null;
   } catch {
     return null;

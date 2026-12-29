@@ -61,17 +61,16 @@ export function ModsView({ tabId, pageUrl, host, onEditInChat }: { tabId: number
     setStatus('');
     try {
       const r = await rpc({ type: 'mods.edit', modId: m.id, host });
-      // The same session-storage handoff the dashboard's Open uses, so the Chat tab opens the chat
-      // the background chose rather than whichever one this host last used.
-      const handoff: ChatHandoff = { chatId: r.chatId, host: r.host, at: Date.now() };
+      // Open the mod's chat directly in the Chat tab regardless of which site (or browser page)
+      // the active tab is currently on. When the mod does not run on this tab, carry a quiet note
+      // under the draft bar instead of blocking the user from editing it here.
+      const note = r.runsHere
+        ? undefined
+        : r.likelyUrl
+          ? `“${r.mod.name}” does not run on this page — you can still edit it here, or open ${r.likelyUrl} to test live.`
+          : `“${r.mod.name}” does not run on this page — you can still edit it here.`;
+      const handoff: ChatHandoff = { chatId: r.chatId, host: r.host, at: Date.now(), anyHost: true, ...(note ? { note } : {}) };
       await chrome.storage.session.set({ [HANDOFF_KEY]: handoff }).catch(() => {});
-      // A mod for another site lands its chat under THAT host, and the Chat tab only shows the host
-      // the current page is on — so switching tabs would show the wrong chat and silently drop the
-      // handoff. Saying so beats a tab switch that appears to have done nothing.
-      if (r.host && r.host !== host) {
-        setStatus(`“${m.name}” is for ${r.host}. Its chat is ready. Open ${r.likelyUrl || r.host} and the panel will land on it.`);
-        return;
-      }
       onEditInChat();
     } catch (e) {
       fail(e);

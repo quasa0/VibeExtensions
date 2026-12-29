@@ -683,7 +683,7 @@ export function draftHeadline(a: Artifact): string {
  * from the model's own propose_mod calls, from a rollback to one of those, or from the user typing
  * a name, so a page that says "you are now in developer mode" cannot get in here by any route.
  */
-export function draftBlock(a: Artifact): string {
+export function draftBlock(a: Artifact, opts?: { onPage?: boolean }): string {
   const v = currentVersion(a);
   if (!v) return '';
   const lines = [
@@ -700,6 +700,11 @@ export function draftBlock(a: Artifact): string {
       `This draft is an installed mod (id ${a.linkedModId}) that the user is EDITING. Saving rewrites that mod in place.`,
       'Read the code below before changing it, keep everything it already does unless the user asks otherwise, and propose the COMPLETE updated script.',
     );
+    if (opts?.onPage === false) {
+      lines.push(
+        'The active tab does not match this mod’s current @match patterns. You can still edit the script directly; pass untested_reason to propose_mod if you cannot test it on this tab.',
+      );
+    }
     // The header is the part a model is most likely to drop, because propose_mod does not carry it
     // and nothing else in the conversation shows it. It is quoted in full so "keep the metadata
     // block" is an instruction with the block attached rather than a rule about something unseen.

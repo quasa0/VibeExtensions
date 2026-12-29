@@ -224,8 +224,16 @@ export function modOrigins(
 export interface ChatHandoff {
   chatId: string;
   host: string;
-  /** When the dashboard wrote it. */
+  /** When the dashboard or Mods tab wrote it. */
   at: number;
+  /**
+   * Open this chat in place regardless of which site (or non-web browser tab) the panel is
+   * currently looking at. Set by in-panel "Edit in chat" and dashboard edits that have no site
+   * URL to open; omitted for tab-opening handoffs that must wait for the panel to land on `host`.
+   */
+  anyHost?: boolean;
+  /** Optional status note to show under the draft bar once the chat opens. */
+  note?: string;
 }
 
 export const HANDOFF_KEY = 'openChat';
@@ -272,9 +280,10 @@ export function resolveHandoff(
   fallback: Chat | null,
   now = Date.now(),
 ): { chat: Chat | null; clearHandoff: boolean } {
-  if (!handoff || !host || handoff.host !== host) return { chat: fallback, clearHandoff: false };
-  // A stale handoff is consumed as well as ignored: it is for this host, so nothing else will ever
-  // claim it, and leaving it behind would only make it stale for longer.
+  if (!handoff) return { chat: fallback, clearHandoff: false };
+  if (!handoff.anyHost && (!host || handoff.host !== host)) return { chat: fallback, clearHandoff: false };
+  // A stale handoff is consumed as well as ignored: it is for this host (or anyHost), so nothing
+  // else will ever claim it, and leaving it behind would only make it stale for longer.
   const age = now - handoff.at;
   if (age >= HANDOFF_TTL_MS || age < -HANDOFF_SKEW_MS) {
     return { chat: fallback, clearHandoff: true };
