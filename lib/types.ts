@@ -301,6 +301,8 @@ export interface ModProposal {
   matches: string[];
   /** Script body without the userscript header. */
   code: string;
+  /** When the mod runs on page load. Absent means document_idle (or keep an edited mod's existing @run-at). */
+  runAt?: Mod['runAt'];
   /**
    * Set when the model proposed without a successful run_script or test_mod and said why. Shown on the
    * proposal card so the user knows this one was never run on a real page.

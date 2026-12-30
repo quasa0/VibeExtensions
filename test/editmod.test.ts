@@ -10,11 +10,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  addVersion,
   adoptMod,
   createArtifact,
   currentVersion,
   detachFromMod,
   draftBlock,
+  draftHeadline,
   fromMod,
   reheader,
   rollbackTo,
@@ -189,6 +191,54 @@ test('reheader leaves every line it does not own alone', () => {
   assert.ok(out.includes('@name:fr     Vieux'), 'a locale-suffixed key must not be rewritten');
   // A header with no @match gains the draft's, rather than saving a script that never runs.
   assert.ok(out.includes('@match'), 'the draft’s patterns must be added when the header had none');
+  assert.ok(!out.includes('@run-at'), 'untouched runAt must not add a @run-at line');
+});
+
+test('reheader inserts or updates @run-at when runAt changes, and preserves it otherwise', () => {
+  const idle = ['// ==UserScript==', '// @name        Pause', '// @match       *://*.instagram.com/*', '// ==/UserScript=='].join('\n');
+  const start = reheader(idle, { name: 'Pause', description: '', matches: ['*://*.instagram.com/*'], runAt: 'document_start' });
+  assert.equal(parseHeader(start).runAt, 'document_start');
+  assert.match(start, /\/\/ @run-at\s+document-start/);
+
+  // Rewriting back to document_idle updates the existing line in place rather than duplicating it.
+  const backToIdle = reheader(start, { name: 'Pause', description: '', matches: ['*://*.instagram.com/*'], runAt: 'document_idle' });
+  assert.equal(parseHeader(backToIdle).runAt, 'document_idle');
+  assert.equal(backToIdle.match(/@run-at/g)?.length, 1);
+
+  // Keeping document_idle on a header that has no @run-at line leaves it untouched.
+  const unchanged = reheader(idle, { name: 'Pause', description: '', matches: ['*://*.instagram.com/*'], runAt: 'document_idle' });
+  assert.ok(!unchanged.includes('@run-at'));
+});
+
+test('changing only runAt on an existing mod creates a new version, persists in toSource, inherits on later edits, and rolls back', () => {
+  const a = fromMod('chat-1', written());
+  const v1 = currentVersion(a)!;
+  assert.equal(parseHeader(toSource(a)).runAt, 'document_idle');
+
+  // Same code, only runAt changed to document_start (the exact "Purpose Pause" case).
+  const v2 = addVersion(a, { code: v1.code, name: v1.name, description: v1.description, matches: v1.matches, runAt: 'document_start', source: 'proposal' });
+  assert.equal(v2.current, 2, 'changing runAt alone must not be deduped as identical');
+  assert.equal(parseHeader(toSource(v2)).runAt, 'document_start');
+  assert.match(draftHeadline(v2), /run-at document-start/);
+
+  // A follow-up code edit that omits runAt inherits document_start instead of silently reverting.
+  const v3 = addVersion(v2, { code: v1.code + '\n// tweak', name: v1.name, description: v1.description, matches: v1.matches, source: 'proposal' });
+  assert.equal(v3.current, 3);
+  assert.equal(parseHeader(toSource(v3)).runAt, 'document_start');
+
+  // Rolling back to v1 restores document_idle rather than keeping v3's document_start.
+  const v4 = rollbackTo(v3, 1);
+  assert.equal(parseHeader(toSource(v4)).runAt, 'document_idle');
+  assert.doesNotMatch(draftHeadline(v4), /run-at/);
+});
+
+test('a brand-new draft with runAt emits @run-at in its generated header and stays isolated', () => {
+  const a = createArtifact('chat-1', draftOf({ runAt: 'document_start' }));
+  const source = toSource(a);
+  const h = parseHeader(source);
+  assert.equal(h.runAt, 'document_start');
+  assert.ok(source.includes('@inject-into content'));
+  assert.match(source, /\/\/ @run-at\s+document-start/);
 });
 
 /** Apply a propose_mod-shaped revision to an artifact, the way recordProposal does. */

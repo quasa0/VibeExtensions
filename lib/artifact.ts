@@ -18,7 +18,7 @@
 // The .ts extensions on the two imports below are load-bearing: these are VALUE imports (buildSource
 // and parseHeader are called), and `npm test` runs this through node --experimental-strip-types,
 // whose ESM resolver does not guess extensions. See the same note at the top of lib/transcript.ts.
-import { buildSource, parseHeader } from './mods.ts';
+import { buildSource, formatRunAt, parseHeader } from './mods.ts';
 import type { Mod, ModProposal } from './types';
 
 /** Where a chat's artifact lives in chrome.storage.local. */
@@ -39,6 +39,8 @@ export interface ArtifactVersion {
   name: string;
   description: string;
   matches: string[];
+  /** When the mod runs on page load. Absent on older versions means document_idle. */
+  runAt?: Mod['runAt'];
   createdAt: number;
   source: VersionSource;
   /** The proposal this version came from, for 'proposal' versions. */
@@ -62,6 +64,7 @@ export interface Artifact {
   name: string;
   description: string;
   matches: string[];
+  runAt?: Mod['runAt'];
   versions: ArtifactVersion[];
   /** The `n` of the version that is the draft right now. */
   current: number;
@@ -139,11 +142,15 @@ export function lineCount(code: string): number {
  * What a version contributes, for the dedupe test. Two consecutive versions that agree on all four
  * of these are the same draft, whatever else moved.
  */
-function sameDraft(a: Pick<ArtifactVersion, 'code' | 'name' | 'description' | 'matches'>, b: Pick<ArtifactVersion, 'code' | 'name' | 'description' | 'matches'>): boolean {
+function sameDraft(
+  a: Pick<ArtifactVersion, 'code' | 'name' | 'description' | 'matches' | 'runAt'>,
+  b: Pick<ArtifactVersion, 'code' | 'name' | 'description' | 'matches' | 'runAt'>,
+): boolean {
   return (
     a.code === b.code &&
     a.name === b.name &&
     a.description === b.description &&
+    (a.runAt ?? 'document_idle') === (b.runAt ?? 'document_idle') &&
     a.matches.length === b.matches.length &&
     a.matches.every((m, i) => m === b.matches[i])
   );
@@ -155,6 +162,7 @@ export interface NewVersion {
   name: string;
   description: string;
   matches: string[];
+  runAt?: Mod['runAt'];
   source: VersionSource;
   proposalId?: string;
   /** Set on a proposal the model could not test; cleared by any version that is testable. */
@@ -176,7 +184,8 @@ export interface NewVersion {
  */
 export function addVersion(a: Artifact, v: NewVersion, at = Date.now()): Artifact {
   const current = currentVersion(a);
-  if (current && sameDraft(current, v)) {
+  const runAt = v.runAt ?? current?.runAt;
+  if (current && sameDraft(current, { ...v, runAt })) {
     // Nothing changed, but the caveat might have: a re-proposal that now says it was tested should
     // stop showing "not tested on this page" without inventing a version for it.
     return a.untestedReason === v.untestedReason ? a : { ...a, untestedReason: v.untestedReason };
@@ -195,6 +204,7 @@ export function addVersion(a: Artifact, v: NewVersion, at = Date.now()): Artifac
     name: v.name,
     description: v.description,
     matches: [...v.matches],
+    ...(runAt ? { runAt } : {}),
     createdAt: at,
     source: v.source,
     ...(v.proposalId ? { proposalId: v.proposalId } : {}),
@@ -205,6 +215,7 @@ export function addVersion(a: Artifact, v: NewVersion, at = Date.now()): Artifac
     name: v.name,
     description: v.description,
     matches: [...v.matches],
+    ...(runAt ? { runAt } : {}),
     versions: [...a.versions, version],
     current: n,
     untestedReason: v.untestedReason,
@@ -225,6 +236,10 @@ export function addVersion(a: Artifact, v: NewVersion, at = Date.now()): Artifac
 export function rollbackTo(a: Artifact, n: number, at = Date.now()): Artifact {
   const target = a.versions.find((v) => v.n === n);
   if (!target || n === a.current) return a;
+  const current = currentVersion(a);
+  // Restore target's effective runAt explicitly so rolling back past a runAt change does not
+  // inherit the newer version's timing.
+  const restoredRunAt = target.runAt ?? (current?.runAt ? 'document_idle' : undefined);
   return addVersion(
     a,
     {
@@ -232,6 +247,7 @@ export function rollbackTo(a: Artifact, n: number, at = Date.now()): Artifact {
       name: target.name,
       description: target.description,
       matches: target.matches,
+      ...(restoredRunAt ? { runAt: restoredRunAt } : {}),
       source: 'rollback',
       // Explicit rather than inherited: rolling back to a version that predates an open_mod must
       // restore THAT version's header too, not the one the draft happens to be wearing now.
@@ -271,7 +287,7 @@ export function toSource(a: Artifact): string {
   const v = currentVersion(a);
   if (!v) return '';
   if (v.header) return `${reheader(v.header.text, v)}\n\n${v.code.trim()}\n`;
-  return buildSource({ name: v.name, description: v.description, matches: v.matches, code: v.code });
+  return buildSource({ name: v.name, description: v.description, matches: v.matches, code: v.code, ...(v.runAt ? { runAt: v.runAt } : {}) });
 }
 
 /** The current draft as a proposal, for the paths that already speak ModProposal (Try, Save). */
@@ -283,6 +299,7 @@ export function toProposal(a: Artifact): ModProposal | null {
     description: v.description,
     matches: [...v.matches],
     code: v.code,
+    ...(v.runAt ? { runAt: v.runAt } : {}),
     ...(a.untestedReason ? { untestedReason: a.untestedReason } : {}),
   };
 }
@@ -346,6 +363,7 @@ function versionFromMod(mod: Mod): NewVersion {
     name: header.name || mod.name,
     description: header.description || mod.description,
     matches: mod.matches.length ? [...mod.matches] : [...header.matches],
+    runAt: mod.runAt ?? header.runAt,
     source: 'user-edit',
     ...(block ? { header: { text: block } } : {}),
   };
@@ -387,10 +405,14 @@ function stripHeaderBody(source: string): string {
  * whole point. Locale-suffixed keys (@name:fr) are left alone: parseHeader treats them as fallbacks
  * and rewriting them would be translating on the author's behalf.
  */
-export function reheader(header: string, v: { name: string; description: string; matches: string[] }): string {
+export function reheader(header: string, v: { name: string; description: string; matches: string[]; runAt?: Mod['runAt'] }): string {
   const lines = header.split('\n');
   const out: string[] = [];
   let matchesWritten = false;
+  // Only rewrite or insert @run-at when the draft explicitly moved it from what the header already says,
+  // so untouched headers keep their original lines verbatim.
+  const rewriteRunAt = v.runAt !== undefined && parseHeader(header).runAt !== v.runAt;
+  let runAtWritten = false;
   const pad = (key: string) => (key.length >= 11 ? ' ' : ' '.repeat(12 - key.length));
   for (const line of lines) {
     // The key pattern is parseHeader's, `[\w:-]+`, and the colon is load-bearing. With `[\w-]+` a
@@ -413,6 +435,11 @@ export function reheader(header: string, v: { name: string; description: string;
         matchesWritten = true;
         for (const m of v.matches) out.push(`${lead}@match${gap || pad('match')}${m}`);
       }
+    } else if (key === 'run-at' && rewriteRunAt) {
+      if (!runAtWritten) {
+        runAtWritten = true;
+        out.push(`${lead}@run-at${gap || pad('run-at')}${formatRunAt(v.runAt!)}`);
+      }
     } else out.push(line);
   }
   // A header with no @match at all (an @include-only script) gains the draft's patterns rather than
@@ -422,6 +449,12 @@ export function reheader(header: string, v: { name: string; description: string;
     const insert = v.matches.map((m) => `// @match${pad('match')}${m}`);
     if (end >= 0) out.splice(end, 0, ...insert);
     else out.push(...insert);
+  }
+  if (rewriteRunAt && !runAtWritten) {
+    const end = out.findIndex((l) => /\/\/\s*==\/UserScript==/.test(l));
+    const line = `// @run-at${pad('run-at')}${formatRunAt(v.runAt!)}`;
+    if (end >= 0) out.splice(end, 0, line);
+    else out.push(line);
   }
   return out.join('\n');
 }
@@ -671,7 +704,8 @@ function lcsOps(A: string[], B: string[]): DiffOp[] {
 export function draftHeadline(a: Artifact): string {
   const v = currentVersion(a);
   if (!v) return '';
-  return `[Current draft mod v${v.n} ${JSON.stringify(v.name)} · matches ${v.matches.join(', ')} · ${lineCount(v.code)} lines]`;
+  const timing = v.runAt && v.runAt !== 'document_idle' ? ` · run-at ${formatRunAt(v.runAt)}` : '';
+  return `[Current draft mod v${v.n} ${JSON.stringify(v.name)} · matches ${v.matches.join(', ')}${timing} · ${lineCount(v.code)} lines]`;
 }
 
 /**
@@ -746,6 +780,7 @@ export async function recordProposal(chatId: string, p: ModProposal, proposalId?
     name: p.name,
     description: p.description,
     matches: p.matches,
+    ...(p.runAt ? { runAt: p.runAt } : {}),
     source: 'proposal',
     ...(proposalId ? { proposalId } : {}),
     ...(p.untestedReason ? { untestedReason: p.untestedReason } : {}),
