@@ -173,12 +173,17 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'test_mod',
     description:
-      'Run a finished script exactly as the saved mod will: its header\'s world, @grant functions, @require files and @run-at. reload: true reloads the tab and runs it at page load; use that before propose_mod when the change should be there on every visit. Reports errors, console output, what changed, and whether it was still there 2s later.',
+      'Run a finished script exactly as the saved mod will: its header\'s world, @grant functions, @require files and @run-at. reload: true reloads the tab and runs it at page load; use that before propose_mod when the change should be there on every visit. Pass run_at to test a different startup timing (e.g. "document-start"). Reports errors, console output, what changed, and whether it was still there 2s later.',
     inputSchema: {
       type: 'object',
       properties: {
         code: { type: 'string', description: 'The script body, exactly as you will pass it to propose_mod.' },
         reload: { type: 'boolean', description: 'Reload the tab and run at page load. Default false.' },
+        run_at: {
+          type: 'string',
+          enum: ['document-start', 'document-end', 'document-idle'],
+          description: 'Optional. Override @run-at for this test ("document-start", "document-end", or "document-idle"). Omit to use the draft\'s current @run-at (default "document-idle").',
+        },
       },
       required: ['code'],
       additionalProperties: false,
@@ -231,6 +236,12 @@ export const TOOLS: ToolDef[] = [
         description: { type: 'string', description: 'One sentence.' },
         matches: { type: 'array', items: { type: 'string' }, description: 'Chrome match patterns, e.g. ["*://*.youtube.com/*"].' },
         code: { type: 'string', description: 'The script body.' },
+        run_at: {
+          type: 'string',
+          enum: ['document-start', 'document-end', 'document-idle'],
+          description:
+            'Optional. When the mod runs on page load: "document-start" (before page renders — ideal for blockers or preventing flashes; document.body may not exist yet), "document-end" (DOMContentLoaded), or "document-idle" (default). Omit to keep an edited mod\'s existing @run-at.',
+        },
         untested_reason: {
           type: 'string',
           description:

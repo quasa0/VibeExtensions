@@ -26,7 +26,7 @@ import {
   unmarkerCode,
 } from '../lib/exec/testrun.ts';
 import type { Provider, ProviderResponse } from '../lib/providers/types.ts';
-import type { AgentEventBody, ModProposal, Msg, Part, Settings } from '../lib/types.ts';
+import type { AgentEventBody, Mod, ModProposal, Msg, Part, Settings } from '../lib/types.ts';
 
 const CODE = `const s = document.createElement('style');\ns.textContent = '.ad { display: none !important; }';\ndocument.head.appendChild(s);`;
 const ctx = (over: Partial<ProposalContext> = {}): ProposalContext => ({ testedSinceProposal: false, userText: 'hide the ads', ...over });
@@ -291,7 +291,7 @@ const toolCall = (id: string, name: string, input: Record<string, unknown>): Par
 const step = (calls: Part[]): ProviderResponse => ({ content: calls, stopReason: calls.length ? 'tool_use' : 'end_turn' });
 
 function loopHarness(replies: ProviderResponse[], testResult: TestModResult | null) {
-  const tests: Array<{ code: string; reload: boolean }> = [];
+  const tests: Array<{ code: string; reload: boolean; runAt?: Mod['runAt'] }> = [];
   const provider: Provider = {
     async chat() {
       const r = replies.shift();
@@ -307,9 +307,9 @@ function loopHarness(replies: ProviderResponse[], testResult: TestModResult | nu
     wait: async () => ({ met: true, elapsedMs: 0 }) as never,
     ...(testResult
       ? {
-          testMod: async (code: string, reload: boolean) => {
-            tests.push({ code, reload });
-            return testResult;
+          testMod: async (code: string, reload: boolean, _sig: AbortSignal, runAt?: Mod['runAt']) => {
+            tests.push({ code, reload, ...(runAt ? { runAt } : {}) });
+            return runAt ? { ...testResult, runAt } : testResult;
           },
         }
       : {}),
@@ -371,4 +371,40 @@ test('a resumed run remembers the test_mod the dead run made', async () => {
   await runAgent({ settings: SETTINGS, history, turn: null, pullQueued: () => [], env: h.env, emit: (e) => h.events.push(e), signal: new AbortController().signal, provider: h.provider });
   const proposal = h.events.find((e): e is Extract<AgentEventBody, { type: 'proposal' }> => e.type === 'proposal')?.proposal as ModProposal;
   assert.equal(proposal.tested, 'fresh-load');
+});
+
+test('test_mod and propose_mod accept run_at and forward document_start end-to-end', async () => {
+  const h = loopHarness(
+    [
+      step([toolCall('t1', 'test_mod', { code: CODE, reload: true, run_at: 'document-start' })]),
+      step([toolCall('p1', 'propose_mod', { name: 'Pause', description: 'Blocks early.', matches: ['*://*.instagram.com/*'], code: CODE, run_at: 'document-start' })]),
+    ],
+    ok(),
+  );
+  const out = await runAgent({ settings: SETTINGS, history: [], turn: { id: 'u', text: 'block immediately before page loads' }, pullQueued: () => [], env: h.env, emit: (e) => h.events.push(e), signal: new AbortController().signal, provider: h.provider });
+  assert.deepEqual(h.tests, [{ code: CODE, reload: true, runAt: 'document_start' }]);
+  const results = out.messages.flatMap((m) => m.content).filter((p): p is Extract<Part, { type: 'tool_result' }> => p.type === 'tool_result');
+  assert.match((results[0]!.content[0] as { text: string }).text, /script ran at document_start/);
+  const proposal = h.events.find((e): e is Extract<AgentEventBody, { type: 'proposal' }> => e.type === 'proposal')?.proposal as ModProposal;
+  assert.equal(proposal.runAt, 'document_start');
+  assert.equal(proposal.tested, 'fresh-load');
+});
+
+test('invalid run_at is rejected cleanly by both test_mod and propose_mod', async () => {
+  const h = loopHarness(
+    [
+      step([toolCall('t1', 'test_mod', { code: CODE, reload: true, run_at: 'asap' })]),
+      step([toolCall('p1', 'propose_mod', { name: 'Pause', description: 'Blocks early.', matches: ['*://*.instagram.com/*'], code: CODE, run_at: 'asap', untested_reason: 'n/a' })]),
+      step([]),
+    ],
+    ok(),
+  );
+  const out = await runAgent({ settings: SETTINGS, history: [], turn: { id: 'u', text: 'block early' }, pullQueued: () => [], env: h.env, emit: (e) => h.events.push(e), signal: new AbortController().signal, provider: h.provider });
+  const results = out.messages.flatMap((m) => m.content).filter((p): p is Extract<Part, { type: 'tool_result' }> => p.type === 'tool_result');
+  assert.equal(results[0]!.isError, true);
+  assert.match((results[0]!.content[0] as { text: string }).text, /document-start/);
+  assert.equal(results[1]!.isError, true);
+  assert.match((results[1]!.content[0] as { text: string }).text, /document-start/);
+  assert.equal(h.tests.length, 0);
+  assert.ok(!h.events.some((e) => e.type === 'proposal'));
 });

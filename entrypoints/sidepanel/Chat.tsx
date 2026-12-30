@@ -9,6 +9,7 @@ import { ModelPicker, NEXT_TURN_NOTE } from './ModelPicker';
 import { useConnections } from './useConnections';
 import { carriesFiles, fileFromDataUrlText, filesFromTransfer, processImageFile } from './images';
 import { proposalCardLabel, proposalCardState, toSource, type Artifact } from '@/lib/artifact';
+import { formatRunAt } from '@/lib/mods';
 import { modsForUrl } from '@/lib/modmatch';
 import { ModPicker } from './components/ModPicker';
 import { IDLE_ACTIVITY, activityFromEvent, allDisconnected, withActivity, withoutActivity, type ChatActivity } from '@/lib/activity';
@@ -1816,7 +1817,12 @@ export function Chat({ tabId, pageUrl, host, onOpenSettings }: { tabId: number |
                   {it.proposal.untestedReason && (
                     <div className="label untested">not tested on this page · {it.proposal.untestedReason}</div>
                   )}
-                  <div className="row">{it.proposal.matches.map((m) => <span key={m} className="chip">{m}</span>)}</div>
+                  <div className="row">
+                    {it.proposal.matches.map((m) => <span key={m} className="chip">{m}</span>)}
+                    {it.proposal.runAt && it.proposal.runAt !== 'document_idle' && (
+                      <span className="chip">@run-at {formatRunAt(it.proposal.runAt)}</span>
+                    )}
+                  </div>
                   <details className="code-fold">
                     <summary>
                       <CodeIcon />

@@ -857,7 +857,7 @@ async function runChat(chatId: string, tabId: number, turn: UserTurn | null): Pr
         )),
       // test_mod needs the draft (its kept header, its link to an installed mod), which only this
       // closure has; `artifact` is read at call time, so a test after open_mod tests that mod.
-      env: { ...envForTab(session.tabId), testMod: (code, reload, sig) => testModInTab(session.tabId, code, reload, artifact, sig) },
+      env: { ...envForTab(session.tabId), testMod: (code, reload, sig, runAt) => testModInTab(session.tabId, code, reload, artifact, sig, runAt) },
       emit: post,
       signal,
       // Built here rather than inside the loop so it carries the two things only the background
@@ -1999,13 +1999,20 @@ const TEST_SETTLE_MS = 2_000;
  * here); and a mod that is not yet installed runs under a reserved id, so a GM_setValue during the
  * test does not leave values behind under an id nothing will ever use.
  */
-async function testModFor(artifact: Artifact | null, code: string, url: string, reservedId: string): Promise<{ mod: Mod; linked: boolean; notes: string[] }> {
+async function testModFor(
+  artifact: Artifact | null,
+  code: string,
+  url: string,
+  reservedId: string,
+  runAt?: Mod['runAt'],
+): Promise<{ mod: Mod; linked: boolean; notes: string[] }> {
   const cur = artifact ? currentVersion(artifact) : undefined;
   const version = {
     name: cur?.name || 'Draft mod',
     description: cur?.description ?? '',
     matches: cur?.matches.length ? cur.matches : [matchPatternForUrl(url)],
     code,
+    ...(runAt ? { runAt } : {}),
     source: 'proposal' as const,
   };
   const draft = artifact ? addVersion(artifact, version) : createArtifact('test-mod', version);
@@ -2039,13 +2046,20 @@ async function testModFor(artifact: Artifact | null, code: string, url: string, 
  * still there (lib/exec/testrun.ts recorderCheck), because a page that re-renders and puts back
  * what a mod removed is the second most common way a mod that "worked" fails.
  */
-async function testModInTab(tabId: number, code: string, reload: boolean, artifact: Artifact | null, signal: AbortSignal): Promise<TestModResult> {
+async function testModInTab(
+  tabId: number,
+  code: string,
+  reload: boolean,
+  artifact: Artifact | null,
+  signal: AbortSignal,
+  runAt?: Mod['runAt'],
+): Promise<TestModResult> {
   const status = exec.status();
   if (!status.available) throw new Error(status.message);
   await prepareEngine().catch((e: unknown) => console.warn('[usermods] prepare engine', e));
   const runId = crypto.randomUUID();
   const url = await tabUrl(tabId);
-  const found = await testModFor(artifact, code, url, testRunId(runId));
+  const found = await testModFor(artifact, code, url, testRunId(runId), runAt);
   const { mod, linked } = found;
   // The installed-copy note is about a reload; on the open page it is one of "earlier changes".
   const notes = reload ? found.notes : found.notes.filter((n) => !n.includes('installed version'));

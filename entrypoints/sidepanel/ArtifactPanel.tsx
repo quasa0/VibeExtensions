@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { currentVersion, diffLines, lineCount, type Artifact } from '@/lib/artifact';
+import { formatRunAt } from '@/lib/mods';
 import { ChevronDownIcon, ChevronRightIcon, DownloadIcon } from './components/icons';
 import './artifact.css';
 
@@ -265,6 +266,9 @@ export function ArtifactPanel({
                 {m}
               </span>
             ))}
+            {current.runAt && current.runAt !== 'document_idle' && (
+              <span className="chip">@run-at {formatRunAt(current.runAt)}</span>
+            )}
           </div>
 
           {/* The version strip. The current one is highlighted; selecting another shows it here

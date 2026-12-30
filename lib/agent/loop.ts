@@ -2,6 +2,7 @@
 // runs this file through node --experimental-strip-types (test/loop.test.ts drives the whole loop
 // against a fake provider), and node's ESM resolver does not guess extensions or directory indexes.
 import { imageNote } from '../images.ts';
+import { parseRunAt } from '../mods.ts';
 import {
   formatNetworkList,
   formatNetworkResponse,
@@ -14,7 +15,7 @@ import { createProvider } from '../providers/index.ts';
 import { ATTACHMENT_DROPPED_PANEL_NOTE } from '../providers/vision.ts';
 import type { Provider } from '../providers/types';
 import { renderRunResult, type RunResult } from '../runscript.ts';
-import { DEFAULT_CONTEXT_BUDGET, type AgentEventBody, type ModProposal, type Msg, type Part, type Settings, type UserTurn } from '../types.ts';
+import { DEFAULT_CONTEXT_BUDGET, type AgentEventBody, type Mod, type ModProposal, type Msg, type Part, type Settings, type UserTurn } from '../types.ts';
 import { MAX_ITERATIONS, NO_READS, countReads, readBudgetNudge, wrapUpNudge, type ReadCall } from './budget.ts';
 import { compact, estimateTokens, needsCompaction } from './compact.ts';
 import { SYSTEM_PROMPT } from './prompt.ts';
@@ -95,7 +96,7 @@ export interface AgentEnv {
    * the draft and the engine, so it owns this; a loop without one (the unit tests' default fake)
    * reports the tool unavailable.
    */
-  testMod?(code: string, reload: boolean, signal: AbortSignal): Promise<TestModResult>;
+  testMod?(code: string, reload: boolean, signal: AbortSignal, runAt?: Mod['runAt']): Promise<TestModResult>;
 }
 
 export interface AgentInput {
@@ -891,7 +892,12 @@ async function executeTool(
         if (typeof input.code !== 'string' || !input.code.trim()) return err('code is required: the script body, as you will pass it to propose_mod.');
         if (!env.testMod) return err('test_mod is not available in this session; test with run_script.');
         const reload = input.reload === true;
-        const r = await env.testMod(input.code, reload, signal);
+        let runAt: Mod['runAt'] | undefined;
+        if (input.run_at !== undefined && input.run_at !== null) {
+          runAt = parseRunAt(input.run_at);
+          if (!runAt) return err('run_at must be "document-start", "document-end", or "document-idle".');
+        }
+        const r = await env.testMod(input.code, reload, signal, runAt);
         const rendered = renderTestResult(r);
         const ok = r.run.outcome.kind === 'ok';
         // A successful test_mod is a successful run for the old check too, so nothing that used to
@@ -929,8 +935,13 @@ async function executeTool(
         return text(r.text);
       }
       case 'propose_mod': {
-        const p = input as Partial<ModProposal> & { untested_reason?: unknown };
+        const p = input as Partial<ModProposal> & { untested_reason?: unknown; run_at?: unknown };
         if (!p.name || !p.code || !Array.isArray(p.matches) || !p.matches.length) return err('name, code and at least one match pattern are required');
+        let runAt: Mod['runAt'] | undefined;
+        if (p.run_at !== undefined && p.run_at !== null) {
+          runAt = parseRunAt(p.run_at);
+          if (!runAt) return err('run_at must be "document-start", "document-end", or "document-idle".');
+        }
         const untestedReason = typeof p.untested_reason === 'string' && p.untested_reason.trim() ? p.untested_reason.trim() : undefined;
         const problem = checkProposal({ code: p.code, matches: p.matches, untestedReason }, ctx);
         if (problem) return err(problem);
@@ -941,6 +952,7 @@ async function executeTool(
           description: p.description ?? '',
           matches: p.matches,
           code: p.code,
+          ...(runAt ? { runAt } : {}),
           ...(untestedReason ? { untestedReason } : {}),
           ...(tested ? { tested } : {}),
         };

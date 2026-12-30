@@ -32,6 +32,21 @@ export interface Header {
   raw: Record<string, string[]>;
 }
 
+/** Normalize a tool or header @run-at value (hyphen or underscore) to Mod['runAt'], or undefined. */
+export function parseRunAt(value: unknown): Mod['runAt'] | undefined {
+  if (typeof value !== 'string') return undefined;
+  const v = value.trim().toLowerCase();
+  if (v === 'document-start' || v === 'document_start') return 'document_start';
+  if (v === 'document-end' || v === 'document_end' || v === 'document-body' || v === 'document_body') return 'document_end';
+  if (v === 'document-idle' || v === 'document_idle') return 'document_idle';
+  return undefined;
+}
+
+/** Format Mod['runAt'] as a standard userscript @run-at header value. */
+export function formatRunAt(runAt: Mod['runAt']): 'document-start' | 'document-end' | 'document-idle' {
+  return runAt === 'document_start' ? 'document-start' : runAt === 'document_end' ? 'document-end' : 'document-idle';
+}
+
 /** Parse the ==UserScript== header block the way Tampermonkey reads it. */
 export function parseHeader(source: string): Header {
   const h: Header = {
@@ -88,7 +103,7 @@ export function parseHeader(source: string): Header {
         break;
       }
       case 'run-at':
-        h.runAt = value === 'document-start' ? 'document_start' : value === 'document-end' || value === 'document-body' ? 'document_end' : 'document_idle';
+        h.runAt = parseRunAt(value) ?? 'document_idle';
         break;
       case 'noframes': h.noFrames = true; break;
       case 'downloadURL': h.downloadUrl = value; break;
@@ -158,6 +173,7 @@ export function buildSource(p: ModProposal): string {
     `// @description ${p.description}`,
     '// @version     1.0',
     ...p.matches.map((m) => `// @match       ${m}`),
+    ...(p.runAt && p.runAt !== 'document_idle' ? [`// @run-at      ${formatRunAt(p.runAt)}`] : []),
     ...ISOLATED_MARKERS,
     '// ==/UserScript==',
     '',
